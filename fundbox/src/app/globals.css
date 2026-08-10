@@ -1,5 +1,29 @@
 @import "tailwindcss";
+@font-face {
+  font-family: "Vazirmatn";
+  src: url("/assets/Vazir.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+}
 
+@font-face {
+  font-family: "Vazirmatn";
+  src: url("/assets/fonts/Vazir-Medium.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+}
+
+@font-face {
+  font-family: "Vazirmatn";
+  src: url("/assets/fonts/Vazir-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+}
+*,html,
+body,
+#root {
+  font-family: Vazirmatn !important;
+}
 /* ==========================================================================
    Fundbox design tokens. Documented in /design-system.md.
    No raw colors anywhere else in the codebase — always use these tokens.
@@ -28,7 +52,7 @@
   --color-danger: var(--danger);
   --color-danger-foreground: var(--danger-foreground);
 
-  --font-sans: var(--font-vazirmatn), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(Vazirmatn), ui-sans-serif, system-ui, sans-serif;
 
   --radius-card: 1.5rem;
   --radius-field: 1rem;

@@ -1,5 +1,5 @@
-import { Decimal, q, rialToToman } from "./quantity";
-import { IRR_CODE, assetTypeOf, precisionOf } from "./assets";
+import { Decimal, q, rialToToman } from "./../quantity";
+import { IRR_CODE, assetTypeOf, precisionOf } from "./../assets";
 
 /** Persian digits are used everywhere in the UI (spec §96). */
 const FA_LOCALE = "fa-IR";
