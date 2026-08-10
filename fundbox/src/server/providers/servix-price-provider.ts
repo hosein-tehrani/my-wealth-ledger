@@ -1,0 +1,154 @@
+import { config } from "../config";
+import { GOLD_24K_CODE, IRR_CODE } from "@/lib/assets";
+import {
+  PriceProviderError,
+  type PriceProvider,
+  type PriceQuote,
+  type SupportedAsset,
+} from "./price-provider";
+
+/**
+ * Servix adapter — the ONLY file allowed to know Servix exists.
+ *
+ * Servix `_RLS` symbols are Rial-based, which matches our canonical unit, so no
+ * scaling is applied here. Toman display division happens in the UI layer.
+ */
+
+interface ServixAsset {
+  code?: string;
+  name?: string;
+  slug?: string;
+  labelEn?: string;
+  labelFa?: string;
+  value?: number | string;
+  businessTime?: string;
+}
+
+const PROVIDER_NAME = "servix";
+
+export class ServixPriceProvider implements PriceProvider {
+  readonly name = PROVIDER_NAME;
+
+  constructor(
+    private readonly apiKey = config.servix.apiKey,
+    private readonly baseUrl = config.servix.baseUrl,
+  ) {}
+
+  /** Domain code -> provider symbol. Gold mapping is configurable (spec §66). */
+  providerCodeFor(assetCode: string): string {
+    if (assetCode === GOLD_24K_CODE) return config.price.gold24kProviderCode;
+    if (assetCode === IRR_CODE) {
+      throw new PriceProviderError("IRR is the valuation unit and is not quoted");
+    }
+    return `${assetCode}_RLS`;
+  }
+
+  private domainCodeFor(providerCode: string): string {
+    if (providerCode === config.price.gold24kProviderCode) return GOLD_24K_CODE;
+    return providerCode.replace(/_RLS$/i, "").toUpperCase();
+  }
+
+  private async request<T>(path: string): Promise<T> {
+    if (!this.apiKey) {
+      throw new PriceProviderError("Price provider credentials are not configured");
+    }
+    let response: Response;
+    try {
+      response = await fetch(`${this.baseUrl}${path}`, {
+        method: "GET",
+        headers: { "X-API-Key": this.apiKey, Accept: "application/json" },
+        // Fundbox owns caching in SQLite; never rely on fetch caching.
+        cache: "no-store",
+        signal: AbortSignal.timeout(10_000),
+      });
+    } catch (cause) {
+      throw new PriceProviderError("Price provider is unreachable", cause);
+    }
+    if (!response.ok) {
+      // Status only. Never echo provider bodies (may contain key hints).
+      throw new PriceProviderError(`Price provider responded with ${response.status}`);
+    }
+    try {
+      return (await response.json()) as T;
+    } catch (cause) {
+      throw new PriceProviderError("Price provider returned malformed data", cause);
+    }
+  }
+
+  private toQuote(raw: ServixAsset, fallbackDomainCode?: string): PriceQuote | null {
+    const providerCode = raw.code ?? raw.slug ?? null;
+    const rawValue = raw.value;
+    if (!providerCode || rawValue === undefined || rawValue === null) return null;
+
+    const value = String(rawValue).trim();
+    if (!/^\d+(\.\d+)?$/.test(value) || Number(value) <= 0) return null;
+
+    const businessTime = raw.businessTime ? new Date(raw.businessTime) : null;
+    if (!businessTime || Number.isNaN(businessTime.getTime())) return null;
+
+    return {
+      assetCode: fallbackDomainCode ?? this.domainCodeFor(providerCode),
+      providerCode,
+      value,
+      unit: "IRR",
+      businessTime: businessTime.toISOString(),
+      provider: PROVIDER_NAME,
+    };
+  }
+
+  private unwrap(payload: unknown): ServixAsset[] {
+    if (Array.isArray(payload)) return payload as ServixAsset[];
+    if (payload && typeof payload === "object") {
+      const record = payload as Record<string, unknown>;
+      for (const key of ["data", "assets", "result", "items"]) {
+        const value = record[key];
+        if (Array.isArray(value)) return value as ServixAsset[];
+        if (value && typeof value === "object") return [value as ServixAsset];
+      }
+      return [payload as ServixAsset];
+    }
+    return [];
+  }
+
+  async getLatestPrices(assetCodes?: string[]): Promise<PriceQuote[]> {
+    const payload = await this.request<unknown>("/assets");
+    const wanted = assetCodes ? new Set(assetCodes.map((c) => c.toUpperCase())) : null;
+
+    return this.unwrap(payload)
+      .map((raw) => this.toQuote(raw))
+      .filter((quote): quote is PriceQuote => quote !== null)
+      .filter((quote) => !wanted || wanted.has(quote.assetCode));
+  }
+
+  async getPrice(assetCode: string): Promise<PriceQuote> {
+    const providerCode = this.providerCodeFor(assetCode);
+    const payload = await this.request<unknown>(`/assets/${encodeURIComponent(providerCode)}`);
+    const quote = this.unwrap(payload)
+      .map((raw) => this.toQuote(raw, assetCode))
+      .find((item): item is PriceQuote => item !== null);
+    if (!quote) throw new PriceProviderError(`No usable quote for ${assetCode}`);
+    return quote;
+  }
+
+  async getSupportedAssets(): Promise<SupportedAsset[]> {
+    const payload = await this.request<unknown>("/assets");
+    return this.unwrap(payload)
+      .map((raw) => {
+        const providerCode = raw.code ?? raw.slug;
+        if (!providerCode) return null;
+        const domain = this.domainCodeFor(providerCode);
+        return {
+          providerCode,
+          labelFa: raw.labelFa ?? raw.name ?? domain,
+          labelEn: raw.labelEn ?? raw.name ?? domain,
+          assetType:
+            providerCode === config.price.gold24kProviderCode
+              ? ("GOLD" as const)
+              : /_RLS$/i.test(providerCode) && domain.length === 3
+                ? ("FX" as const)
+                : ("UNKNOWN" as const),
+        };
+      })
+      .filter((item): item is SupportedAsset => item !== null);
+  }
+}

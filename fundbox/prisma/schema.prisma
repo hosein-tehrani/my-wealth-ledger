@@ -1,0 +1,374 @@
+// Fundbox database schema — SQLite + Prisma.
+//
+// Invariants encoded here:
+//  * Financial quantities are Decimal, never Float.
+//  * A personal box tracks totalOwned and allocated; available is derived.
+//  * Fund holdings are ALWAYS attributable to a member (FundAllocation),
+//    never an anonymous fund-box balance.
+//  * Financial transactions are append-only (no update/delete in app code).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Identity
+// ---------------------------------------------------------------------------
+
+model User {
+  id           String  @id @default(cuid())
+  username     String
+  usernameNorm String  @unique
+  email        String?
+  emailNorm    String? @unique
+  phone        String?
+  phoneNorm    String? @unique
+
+  firstName    String?
+  lastName     String?
+  avatarUrl    String?
+
+  passwordHash String
+  role         String  @default("USER")   // USER | ADMIN
+  status       String  @default("ACTIVE") // ACTIVE | DISABLED
+
+  mustChangePassword Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  preference    UserPreference?
+  sessions      Session[]
+  boxes         PersonalBox[]
+  transactions  PersonalTransaction[]
+  memberships   FundMember[]
+  ownedFunds    Fund[]                @relation("FundOwner")
+  invitesSent   FundInvitation[]      @relation("InvitationInviter")
+  invitesGot    FundInvitation[]      @relation("InvitationInvitee")
+  allocations   FundAllocation[]
+  fundTx        FundTransaction[]
+  activities    FundActivity[]
+  auditLogs     AuditLog[]
+  loginAttempts LoginAttempt[]
+
+  @@index([status])
+  @@index([createdAt])
+}
+
+model UserPreference {
+  id String @id @default(cuid())
+
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Iranian currency denomination for display/input: RIAL | TOMAN.
+  // Canonical storage is always RIAL.
+  irrDenomination String @default("TOMAN")
+  theme           String @default("system") // light | dark | system
+  locale          String @default("fa-IR")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Session {
+  id        String   @id // opaque random id (hashed value stored in tokenHash)
+  tokenHash String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  userAgent String?
+  ip        String?
+
+  createdAt  DateTime @default(now())
+  expiresAt  DateTime
+  revokedAt  DateTime?
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model LoginAttempt {
+  id         String   @id @default(cuid())
+  identifier String
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  ip         String?
+  success    Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  @@index([identifier, createdAt])
+  @@index([ip, createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Asset catalog & pricing
+// ---------------------------------------------------------------------------
+
+// assetType: IRR | GOLD | FX
+model AssetCatalog {
+  id           String  @id @default(cuid())
+  assetCode    String  @unique // domain code, e.g. IRR, GOLD_24K, USD, EUR
+  assetType    String
+  providerCode String? // provider symbol, e.g. Servix "code"
+  labelFa      String
+  labelEn      String
+  precision    Int     @default(2)
+  enabled      Boolean @default(true)
+  isPopular    Boolean @default(false)
+  displayOrder Int     @default(100)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([enabled, isPopular, displayOrder])
+}
+
+// One row per (assetCode, businessTime) fetch result. Append-only history.
+model PriceSnapshot {
+  id           String   @id @default(cuid())
+  assetCode    String
+  provider     String
+  providerCode String?
+
+  // Value of ONE unit of the asset, expressed in the unit below.
+  value  Decimal
+  unit   String   @default("IRR") // canonical valuation unit
+  status String   @default("OK")  // OK | UNAVAILABLE
+
+  businessTime DateTime // provider's market timestamp
+  fetchedAt    DateTime @default(now())
+
+  @@index([assetCode, fetchedAt])
+  @@index([assetCode, businessTime])
+}
+
+// ---------------------------------------------------------------------------
+// Personal assets
+// ---------------------------------------------------------------------------
+
+model PersonalBox {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  name      String
+  assetType String
+  assetCode String
+  color     String @default("#F4B740")
+  sortOrder Int    @default(100)
+
+  // totalOwned NEVER decreases when investing into a fund.
+  totalOwned Decimal @default(0)
+  allocated  Decimal @default(0) // invested into funds
+  // available = totalOwned - allocated (derived, never stored)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  transactions PersonalTransaction[]
+
+  @@unique([userId, assetCode])
+  @@index([userId, sortOrder])
+}
+
+// Append-only. direction: IN | OUT
+// type: DEPOSIT | WITHDRAWAL | FUND_CONTRIBUTION | FUND_WITHDRAWAL
+//     | FUND_RETURN_MEMBER_LEFT | FUND_RETURN_MEMBER_REMOVED | FUND_RETURN_FUND_CLOSED
+model PersonalTransaction {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  personalBoxId String?
+  personalBox   PersonalBox? @relation(fields: [personalBoxId], references: [id], onDelete: SetNull)
+
+  fundId    String?
+  fund      Fund?   @relation(fields: [fundId], references: [id], onDelete: SetNull)
+  fundBoxId String?
+
+  assetCode String
+  amount    Decimal // always the ORIGINAL asset quantity, never a converted value
+  direction String
+  type      String
+  note      String?
+
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([personalBoxId, createdAt])
+  @@index([assetCode])
+  @@index([type])
+}
+
+// Non-financial personal activity log (box created/renamed, profile changes...)
+model AuditLog {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  action  String
+  subject String?
+  meta    String? // JSON string
+
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Funds (schema complete; UI delivered from phase 6 onward)
+// ---------------------------------------------------------------------------
+
+model Fund {
+  id          String  @id @default(cuid())
+  name        String
+  description String?
+  color       String  @default("#7C6BF2")
+
+  ownerId String
+  owner   User   @relation("FundOwner", fields: [ownerId], references: [id])
+
+  status String @default("ACTIVE") // ACTIVE | CLOSED
+
+  targetEnabled   Boolean  @default(false)
+  targetAmount    Decimal?
+  targetAssetCode String?
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  closedAt  DateTime?
+
+  members      FundMember[]
+  boxes        FundBox[]
+  allocations  FundAllocation[]
+  transactions FundTransaction[]
+  personalTx   PersonalTransaction[]
+  invitations  FundInvitation[]
+  activities   FundActivity[]
+
+  @@index([ownerId])
+  @@index([status])
+}
+
+model FundMember {
+  id     String @id @default(cuid())
+  fundId String
+  fund   Fund   @relation(fields: [fundId], references: [id], onDelete: Cascade)
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  role   String @default("MEMBER") // OWNER | MEMBER
+  status String @default("ACTIVE") // ACTIVE | LEFT | REMOVED
+
+  joinedAt DateTime  @default(now())
+  leftAt   DateTime?
+
+  // One ACTIVE membership per (fund, user) is enforced in the service layer
+  // plus this partial-substitute unique key on the historical tuple.
+  @@unique([fundId, userId, joinedAt])
+  @@index([fundId, status])
+  @@index([userId, status])
+}
+
+model FundBox {
+  id     String @id @default(cuid())
+  fundId String
+  fund   Fund   @relation(fields: [fundId], references: [id], onDelete: Cascade)
+
+  assetType String
+  assetCode String
+  name      String
+  color     String @default("#F4B740")
+  sortOrder Int    @default(100)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  allocations FundAllocation[]
+
+  @@unique([fundId, assetCode])
+  @@index([fundId, sortOrder])
+}
+
+// Per-member share inside a fund box. This is the ONLY place fund holdings live.
+model FundAllocation {
+  id        String  @id @default(cuid())
+  fundId    String
+  fund      Fund    @relation(fields: [fundId], references: [id], onDelete: Cascade)
+  fundBoxId String
+  fundBox   FundBox @relation(fields: [fundBoxId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  assetCode String
+  amount    Decimal @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([fundBoxId, userId])
+  @@index([fundId, userId])
+}
+
+// Append-only fund-side financial ledger.
+model FundTransaction {
+  id     String @id @default(cuid())
+  fundId String
+  fund   Fund   @relation(fields: [fundId], references: [id], onDelete: Cascade)
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  fundBoxId String?
+  assetCode String
+  amount    Decimal
+  direction String // IN | OUT
+  type      String
+  note      String?
+
+  createdAt DateTime @default(now())
+
+  @@index([fundId, createdAt])
+  @@index([fundId, userId])
+  @@index([assetCode])
+}
+
+model FundActivity {
+  id     String @id @default(cuid())
+  fundId String
+  fund   Fund   @relation(fields: [fundId], references: [id], onDelete: Cascade)
+  actorId String?
+  actor   User?  @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  action String
+  meta   String? // JSON string
+
+  createdAt DateTime @default(now())
+
+  @@index([fundId, createdAt])
+}
+
+model FundInvitation {
+  id     String @id @default(cuid())
+  fundId String
+  fund   Fund   @relation(fields: [fundId], references: [id], onDelete: Cascade)
+
+  inviterId String
+  inviter   User   @relation("InvitationInviter", fields: [inviterId], references: [id], onDelete: Cascade)
+  inviteeId String
+  invitee   User   @relation("InvitationInvitee", fields: [inviteeId], references: [id], onDelete: Cascade)
+
+  identifierUsed String
+  status         String @default("PENDING") // PENDING | ACCEPTED | REJECTED | CANCELLED
+
+  createdAt   DateTime  @default(now())
+  respondedAt DateTime?
+
+  @@index([fundId, status])
+  @@index([inviteeId, status])
+}
