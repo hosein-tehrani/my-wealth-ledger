@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" width="192" height="192" role="img" aria-label="Fundbox">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7C6BF2"/>
+      <stop offset="1" stop-color="#4FC3A1"/>
+    </linearGradient>
+    <linearGradient id="coin" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFE9A8"/>
+      <stop offset="0.5" stop-color="#F4B740"/>
+      <stop offset="1" stop-color="#C98A16"/>
+    </linearGradient>
+    <linearGradient id="lid" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.85"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0.35"/>
+    </linearGradient>
+  </defs>
+  <rect width="192" height="192" rx="44" fill="url(#bg)"/>
+  <ellipse cx="96" cy="150" rx="52" ry="8" fill="#000" opacity="0.18"/>
+  <rect x="44" y="74" width="104" height="62" rx="16" fill="url(#lid)"/>
+  <rect x="44" y="62" width="104" height="26" rx="13" fill="#fff" opacity="0.9"/>
+  <rect x="86" y="62" width="20" height="74" rx="6" fill="#7C6BF2" opacity="0.35"/>
+  <circle cx="96" cy="48" r="24" fill="url(#coin)"/>
+  <circle cx="96" cy="48" r="17" fill="#fff" opacity="0.22"/>
+  <path d="M88 48h16M96 40v16" stroke="#8A5B08" stroke-width="4" stroke-linecap="round" opacity="0.75"/>
+</svg>
