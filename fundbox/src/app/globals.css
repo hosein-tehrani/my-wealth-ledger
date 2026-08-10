@@ -1,0 +1,246 @@
+@import "tailwindcss";
+
+/* ==========================================================================
+   Fundbox design tokens. Documented in /design-system.md.
+   No raw colors anywhere else in the codebase — always use these tokens.
+   ========================================================================== */
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-gold: var(--gold);
+  --color-mint: var(--mint);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --color-danger-foreground: var(--danger-foreground);
+
+  --font-sans: var(--font-vazirmatn), ui-sans-serif, system-ui, sans-serif;
+
+  --radius-card: 1.5rem;
+  --radius-field: 1rem;
+  --radius-pill: 999px;
+
+  --shadow-soft: var(--shadow-1);
+  --shadow-lifted: var(--shadow-2);
+  --shadow-glow: var(--shadow-3);
+}
+
+:root {
+  color-scheme: light;
+
+  --background: oklch(0.985 0.008 95);
+  --foreground: oklch(0.245 0.03 268);
+  --surface: oklch(1 0 0);
+  --surface-2: oklch(0.972 0.01 92);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.245 0.03 268);
+  --muted: oklch(0.955 0.012 95);
+  --muted-foreground: oklch(0.55 0.024 268);
+
+  --primary: oklch(0.55 0.16 285);
+  --primary-foreground: oklch(0.99 0.004 285);
+  --accent: oklch(0.74 0.13 175);
+  --accent-foreground: oklch(0.25 0.04 190);
+
+  --gold: oklch(0.81 0.14 82);
+  --mint: oklch(0.79 0.11 168);
+
+  --border: oklch(0.9 0.012 95);
+  --input: oklch(0.93 0.01 95);
+  --ring: oklch(0.62 0.15 285);
+
+  --success: oklch(0.66 0.15 150);
+  --warning: oklch(0.77 0.15 68);
+  --danger: oklch(0.6 0.2 22);
+  --danger-foreground: oklch(0.99 0.005 22);
+
+  /* Glass surfaces */
+  --glass-bg: color-mix(in oklab, white 62%, transparent);
+  --glass-border: color-mix(in oklab, white 70%, transparent);
+  --glass-blur: 18px;
+
+  --shadow-1: 0 1px 2px oklch(0.3 0.03 268 / 0.05), 0 6px 16px -8px oklch(0.3 0.03 268 / 0.12);
+  --shadow-2: 0 2px 6px oklch(0.3 0.03 268 / 0.06), 0 18px 40px -18px oklch(0.3 0.03 268 / 0.22);
+  --shadow-3: 0 12px 40px -12px color-mix(in oklab, var(--primary) 45%, transparent);
+}
+
+.dark {
+  color-scheme: dark;
+
+  --background: oklch(0.19 0.024 272);
+  --foreground: oklch(0.965 0.008 95);
+  --surface: oklch(0.235 0.026 272);
+  --surface-2: oklch(0.265 0.028 272);
+  --card: oklch(0.238 0.026 272);
+  --card-foreground: oklch(0.965 0.008 95);
+  --muted: oklch(0.28 0.026 272);
+  --muted-foreground: oklch(0.72 0.02 272);
+
+  --primary: oklch(0.7 0.15 288);
+  --primary-foreground: oklch(0.18 0.03 288);
+  --accent: oklch(0.78 0.12 175);
+  --accent-foreground: oklch(0.2 0.04 190);
+
+  --gold: oklch(0.83 0.14 82);
+  --mint: oklch(0.8 0.11 168);
+
+  --border: oklch(1 0 0 / 12%);
+  --input: oklch(1 0 0 / 16%);
+  --ring: oklch(0.72 0.14 288);
+
+  --success: oklch(0.74 0.15 152);
+  --warning: oklch(0.82 0.15 68);
+  --danger: oklch(0.7 0.19 22);
+  --danger-foreground: oklch(0.16 0.03 22);
+
+  --glass-bg: color-mix(in oklab, white 8%, transparent);
+  --glass-border: color-mix(in oklab, white 14%, transparent);
+
+  --shadow-1: 0 1px 2px oklch(0 0 0 / 0.3), 0 6px 16px -8px oklch(0 0 0 / 0.45);
+  --shadow-2: 0 2px 6px oklch(0 0 0 / 0.35), 0 18px 44px -18px oklch(0 0 0 / 0.6);
+  --shadow-3: 0 12px 44px -12px color-mix(in oklab, var(--primary) 55%, transparent);
+}
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    /* Ambient premium gradient wash */
+    background-image:
+      radial-gradient(
+        70rem 40rem at 100% -10%,
+        color-mix(in oklab, var(--primary) 12%, transparent),
+        transparent
+      ),
+      radial-gradient(
+        60rem 36rem at -10% 0%,
+        color-mix(in oklab, var(--accent) 14%, transparent),
+        transparent
+      );
+    background-attachment: fixed;
+    /* Safe-area aware bottom padding for the mobile tab bar */
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
+
+  /* Financial figures read better with tabular, LTR-ordered digits. */
+  .num {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum";
+    direction: ltr;
+    unicode-bidi: isolate;
+    display: inline-block;
+  }
+}
+
+@utility glass {
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  backdrop-filter: blur(var(--glass-blur)) saturate(150%);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(150%);
+}
+
+@utility card-surface {
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-soft);
+}
+
+@utility tap-target {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+@utility safe-bottom {
+  padding-bottom: calc(env(safe-area-inset-bottom) + 0.5rem);
+}
+
+/* Fund cylinder liquid shimmer */
+@keyframes fundbox-liquid {
+  0%,
+  100% {
+    transform: translateX(0) scaleY(1);
+  }
+  50% {
+    transform: translateX(-4%) scaleY(1.03);
+  }
+}
+
+@keyframes fundbox-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes fundbox-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@utility animate-rise {
+  animation: fundbox-rise 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@utility animate-liquid {
+  animation: fundbox-liquid 5s ease-in-out infinite;
+}
+
+@utility skeleton {
+  background-image: linear-gradient(
+    90deg,
+    var(--color-muted) 25%,
+    var(--color-surface-2) 37%,
+    var(--color-muted) 63%
+  );
+  background-size: 200% 100%;
+  animation: fundbox-shimmer 1.4s linear infinite;
+  border-radius: var(--radius-field);
+}
+
+/* Respect reduced-motion for every decorative animation (spec §94). */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
