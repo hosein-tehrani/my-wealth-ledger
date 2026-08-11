@@ -179,6 +179,9 @@ model PersonalBox {
 
 // Append-only. direction: IN | OUT
 // type: DEPOSIT | WITHDRAWAL | FUND_CONTRIBUTION | FUND_WITHDRAWAL
+//     | FUND_CONSUMPTION            (fund completed: assets genuinely spent)
+//     | FUND_RETURN_FUND_CANCELLED  (fund cancelled: invested share returned)
+//     | FUND_RETURN_FUND_COMPLETED  (fund completed: unconsumed remainder returned)
 //     | FUND_RETURN_MEMBER_LEFT | FUND_RETURN_MEMBER_REMOVED | FUND_RETURN_FUND_CLOSED
 model PersonalTransaction {
   id     String @id @default(cuid())
@@ -234,15 +237,20 @@ model Fund {
   ownerId String
   owner   User   @relation("FundOwner", fields: [ownerId], references: [id])
 
-  status String @default("ACTIVE") // ACTIVE | CLOSED
+  // Lifecycle: ACTIVE -> CANCELLED | COMPLETED. Both are TERMINAL: a terminal
+  // fund is read-only forever (no deposits, withdrawals, boxes, members,
+  // target changes, reactivation). Funds are never deleted.
+  status String @default("ACTIVE") // ACTIVE | CANCELLED | COMPLETED
 
   targetEnabled   Boolean  @default(false)
   targetAmount    Decimal?
   targetAssetCode String?
 
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
-  closedAt  DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  closedAt    DateTime?
+  cancelledAt DateTime?
+  completedAt DateTime?
 
   members      FundMember[]
   boxes        FundBox[]

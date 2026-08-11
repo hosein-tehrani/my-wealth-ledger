@@ -1,4 +1,5 @@
 import { config } from "../config";
+import { Decimal, q } from "@/lib/quantity";
 import { GOLD_24K_CODE, IRR_CODE } from "@/lib/assets";
 import {
   PriceProviderError,
@@ -83,13 +84,22 @@ export class ServixPriceProvider implements PriceProvider {
     const value = String(rawValue).trim();
     if (!/^\d+(\.\d+)?$/.test(value) || Number(value) <= 0) return null;
 
+    const domainCode = fallbackDomainCode ?? this.domainCodeFor(providerCode);
+    // Unit normalization happens in the adapter: the domain always receives
+    // "Rial per one domain unit" (gold => Rial per gram).
+    const normalized =
+      domainCode === GOLD_24K_CODE
+        ? q(value).div(q(config.price.goldQuoteGrams)).toFixed(6, Decimal.ROUND_DOWN)
+        : value;
+    if (q(normalized).lte(0)) return null;
+
     const businessTime = raw.businessTime ? new Date(raw.businessTime) : null;
     if (!businessTime || Number.isNaN(businessTime.getTime())) return null;
 
     return {
-      assetCode: fallbackDomainCode ?? this.domainCodeFor(providerCode),
+      assetCode: domainCode,
       providerCode,
-      value,
+      value: normalized,
       unit: "IRR",
       businessTime: businessTime.toISOString(),
       provider: PROVIDER_NAME,
@@ -131,7 +141,9 @@ export class ServixPriceProvider implements PriceProvider {
   }
 
   async getSupportedAssets(): Promise<SupportedAsset[]> {
-    const payload = await this.request<unknown>("/assets");
+    // The provider catalog endpoint is the source of truth for symbols; codes
+    // are never guessed in application code.
+    const payload = await this.request<unknown>("/assets/supported");
     return this.unwrap(payload)
       .map((raw) => {
         const providerCode = raw.code ?? raw.slug;

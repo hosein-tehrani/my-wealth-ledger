@@ -16,8 +16,12 @@ import { ServixPriceProvider } from "../providers/servix-price-provider";
 
 export interface ResolvedPrice {
   assetCode: string;
-  /** Value of one unit in Rial. "1" for IRR itself. */
-  valueRial: string;
+  /**
+   * Value of one unit in Rial. "1" for IRR itself.
+   * NULL means "price unavailable" — a missing price and a real zero are
+   * different states and are never conflated (spec §114).
+   */
+  valueRial: string | null;
   status: PriceStatus;
   businessTime: string | null;
   fetchedAt: string | null;
@@ -116,7 +120,7 @@ export const PriceService = {
               }
             : {
                 assetCode: code,
-                valueRial: "0",
+                valueRial: null,
                 status: "UNAVAILABLE",
                 businessTime: null,
                 fetchedAt: null,
@@ -133,7 +137,7 @@ export const PriceService = {
     const prices = await this.getPrices([assetCode]);
     return prices.get(assetCode) ?? {
       assetCode,
-      valueRial: "0",
+      valueRial: null,
       status: "UNAVAILABLE",
       businessTime: null,
       fetchedAt: null,

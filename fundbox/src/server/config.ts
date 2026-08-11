@@ -32,7 +32,18 @@ export const config = {
   price: {
     provider: (process.env.PRICE_PROVIDER ?? "servix") as "servix" | "mock",
     cacheTtlSeconds: int("PRICE_CACHE_TTL_SECONDS", 7200),
-    gold24kProviderCode: process.env.GOLD_24K_PROVIDER_CODE ?? "GOLD_24K_RLS",
+    /**
+     * Servix catalog symbol for 24 karat gold per gram, quoted in Rial.
+     * Verified against the provider catalog: the code is GOLD_24_RLS
+     * (GOLD_18_RLS is 18K and must never be used for the 24K asset).
+     */
+    gold24kProviderCode: process.env.GOLD_24K_PROVIDER_CODE ?? "GOLD_24_RLS",
+    /**
+     * Grams covered by one provider quote. Servix quotes gold per gram, so the
+     * default is 1. If a provider ever quotes per mesghal/ounce, set this and
+     * the adapter normalizes to "Rial per gram" before anything is stored.
+     */
+    goldQuoteGrams: process.env.GOLD_24K_QUOTE_GRAMS ?? "1",
   },
 
   servix: {

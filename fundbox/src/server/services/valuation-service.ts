@@ -11,7 +11,8 @@ import { PriceService, type ResolvedPrice } from "./price-service";
  */
 
 export interface ValuationResult {
-  convertedValue: string;
+  /** NULL when the valuation is unavailable. Never 0 as a stand-in. */
+  convertedValue: string | null;
   targetAssetCode: string;
   sourcePriceTimestamp: string | null;
   valuationStatus: PriceStatus;
@@ -35,9 +36,9 @@ export const ValuationService = {
   /** Quantity of `assetCode` expressed in Rial. */
   async toRial(amount: Decimal | string, assetCode: string): Promise<ValuationResult> {
     const price = await PriceService.getPrice(assetCode);
-    if (price.status === "UNAVAILABLE") {
+    if (price.status === "UNAVAILABLE" || price.valueRial === null) {
       return {
-        convertedValue: "0",
+        convertedValue: null,
         targetAssetCode: IRR_CODE,
         sourcePriceTimestamp: null,
         valuationStatus: "UNAVAILABLE",
@@ -62,9 +63,9 @@ export const ValuationService = {
       };
     }
     const price = await PriceService.getPrice(targetAssetCode);
-    if (price.status === "UNAVAILABLE" || q(price.valueRial).lte(0)) {
+    if (price.status === "UNAVAILABLE" || price.valueRial === null || q(price.valueRial).lte(0)) {
       return {
-        convertedValue: "0",
+        convertedValue: null,
         targetAssetCode,
         sourcePriceTimestamp: null,
         valuationStatus: "UNAVAILABLE",
@@ -91,9 +92,14 @@ export const ValuationService = {
     const target = prices.get(toAssetCode)!;
     const status = worstStatus([source.status, target.status]);
 
-    if (status === "UNAVAILABLE" || q(target.valueRial).lte(0)) {
+    if (
+      status === "UNAVAILABLE" ||
+      source.valueRial === null ||
+      target.valueRial === null ||
+      q(target.valueRial).lte(0)
+    ) {
       return {
-        convertedValue: "0",
+        convertedValue: null,
         targetAssetCode: toAssetCode,
         sourcePriceTimestamp: null,
         valuationStatus: "UNAVAILABLE",
@@ -126,33 +132,55 @@ export const ValuationService = {
 
     const lines = holdings.map((holding) => {
       const price = prices.get(holding.assetCode) ?? {
-        valueRial: "0",
+        valueRial: null,
         status: "UNAVAILABLE" as PriceStatus,
-        businessTime: null,
+        businessTime: null as string | null,
       };
       statuses.push(price.status);
+
+      // An unavailable price contributes nothing to the totals and is reported
+      // as NULL so the UI can say "unavailable" instead of showing 0.
+      if (price.valueRial === null) {
+        return {
+          assetCode: holding.assetCode,
+          valueRial: null,
+          allocatedValueRial: null,
+          priceStatus: price.status,
+          priceBusinessTime: price.businessTime,
+        };
+      }
+
       const rial = q(holding.total).mul(price.valueRial);
       const allocRial = q(holding.allocated).mul(price.valueRial);
       totalRial = totalRial.plus(rial);
       allocatedRial = allocatedRial.plus(allocRial);
       return {
         assetCode: holding.assetCode,
-        valueRial: rial.toFixed(0, Decimal.ROUND_DOWN),
-        allocatedValueRial: allocRial.toFixed(0, Decimal.ROUND_DOWN),
+        valueRial: rial.toFixed(0, Decimal.ROUND_DOWN) as string | null,
+        allocatedValueRial: allocRial.toFixed(0, Decimal.ROUND_DOWN) as string | null,
         priceStatus: price.status,
         priceBusinessTime: price.businessTime,
       };
     });
 
     const displayPrice = prices.get(displayAssetCode);
-    const divisor = displayAssetCode === IRR_CODE ? q(1) : q(displayPrice?.valueRial ?? 0);
+    const divisor =
+      displayAssetCode === IRR_CODE
+        ? q(1)
+        : displayPrice?.valueRial === null || displayPrice?.valueRial === undefined
+          ? null
+          : q(displayPrice.valueRial);
     const decimals = displayAssetCode === IRR_CODE ? 0 : precisionOf(displayAssetCode);
-    const toDisplay = (rial: Decimal) =>
-      divisor.lte(0) ? "0" : rial.div(divisor).toFixed(decimals, Decimal.ROUND_DOWN);
+    /** NULL when the display asset itself has no price. */
+    const toDisplay = (rial: Decimal): string | null =>
+      divisor === null || divisor.lte(0) ? null : rial.div(divisor).toFixed(decimals, Decimal.ROUND_DOWN);
 
     const percentages = lines.map((line) => ({
       assetCode: line.assetCode,
-      percent: totalRial.lte(0) ? 0 : Number(q(line.valueRial).div(totalRial).mul(100).toFixed(2)),
+      percent:
+        totalRial.lte(0) || line.valueRial === null
+          ? 0
+          : Number(q(line.valueRial).div(totalRial).mul(100).toFixed(2)),
     }));
 
     return {
