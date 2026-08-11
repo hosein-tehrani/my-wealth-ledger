@@ -27,8 +27,8 @@ export const PortfolioService = {
       const line = valueByAsset.get(box.assetCode);
       return {
         ...box,
-        valueRial: line?.valueRial ?? "0",
-        allocatedValueRial: line?.allocatedValueRial ?? "0",
+        valueRial: line?.valueRial ?? null,
+        allocatedValueRial: line?.allocatedValueRial ?? null,
         priceStatus: line?.priceStatus ?? "UNAVAILABLE",
         priceBusinessTime: line?.priceBusinessTime ?? null,
         percent: percentByAsset.get(box.assetCode) ?? 0,
@@ -52,13 +52,13 @@ export const PortfolioService = {
       oldestPriceTime: valuation.oldestPriceTime,
       boxes: cards,
       chart: cards
-        .filter((card) => Number(card.valueRial) > 0)
+        .filter((card) => card.valueRial !== null && Number(card.valueRial) > 0)
         .map((card) => ({
           assetCode: card.assetCode,
           name: card.name,
           color: card.color,
           percent: card.percent,
-          valueRial: card.valueRial,
+          valueRial: card.valueRial as string,
         })),
       fundShares: allocations.map((allocation) => ({
         fundId: allocation.fund.id,
