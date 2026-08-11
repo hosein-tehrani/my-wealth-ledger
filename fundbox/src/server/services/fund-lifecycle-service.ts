@@ -1,7 +1,7 @@
 import { proportionalSplit, sum } from "@/lib/allocation";
 import { precisionOf } from "@/lib/assets";
 import { formatQuantity } from "@/lib/formatting/number";
-import { q, ZERO, type Decimal } from "@/lib/quantity";
+import { Decimal, q, ZERO } from "@/lib/quantity";
 import { transaction, type Tx } from "../db/prisma";
 import { errors } from "../errors";
 import { FundRepository } from "../repositories/fund-repository";
@@ -237,11 +237,7 @@ function clampConsumed(raw: string, total: Decimal, assetCode: string): Decimal 
   if (!value.isFinite() || value.lt(0)) {
     throw errors.validation("مقدار مصرف‌شده نمی‌تواند منفی باشد.");
   }
-  return Decimal_min(value, total).toDecimalPlaces(precisionOf(assetCode), 1 /* ROUND_DOWN */);
-}
-
-function Decimal_min(a: Decimal, b: Decimal): Decimal {
-  return a.lte(b) ? a : b;
+  return Decimal.min(value, total).toDecimalPlaces(precisionOf(assetCode), Decimal.ROUND_DOWN);
 }
 
 function manualReturns(
