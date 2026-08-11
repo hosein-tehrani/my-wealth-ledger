@@ -24,6 +24,15 @@ body,
 #root {
   font-family: Vazirmatn !important;
 }
+@layer base {
+  * {
+    font-family: 'Vazirmatn', sans-serif !important;
+  }
+  
+  html, body {
+    font-family: 'Vazirmatn', sans-serif;
+  }
+}
 /* ==========================================================================
    Fundbox design tokens. Documented in /design-system.md.
    No raw colors anywhere else in the codebase — always use these tokens.
