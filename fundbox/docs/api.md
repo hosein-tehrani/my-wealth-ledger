@@ -27,7 +27,7 @@ GET    /api/assets/activities?page
 
 ## Dashboard & prices
 ```
-GET    /api/dashboard?currency=IRR|USD|EUR|GOLD_24K|...
+GET    /api/dashboard?currency=IRR|USD|EUR|GOLD_18K|...
 GET    /api/prices?codes=USD,EUR
 GET    /api/prices/:assetCode
 ```

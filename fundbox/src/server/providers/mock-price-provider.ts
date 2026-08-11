@@ -1,4 +1,4 @@
-import { GOLD_24K_CODE } from "@/lib/assets";
+import { GOLD_18K_CODE } from "@/lib/assets";
 import {
   PriceProviderError,
   type PriceProvider,
@@ -11,7 +11,7 @@ import {
  * the domain is provider-agnostic (spec §58, §113).
  */
 const FIXTURES: Record<string, string> = {
-  [GOLD_24K_CODE]: "72500000",
+  [GOLD_18K_CODE]: "72500000",
   USD: "8900000",
   EUR: "9650000",
   GBP: "11200000",
@@ -59,7 +59,7 @@ export class MockPriceProvider implements PriceProvider {
       providerCode: `${code}_MOCK`,
       labelFa: code,
       labelEn: code,
-      assetType: code === GOLD_24K_CODE ? "GOLD" : "FX",
+      assetType: code === GOLD_18K_CODE ? "GOLD" : "FX",
     }));
   }
 }

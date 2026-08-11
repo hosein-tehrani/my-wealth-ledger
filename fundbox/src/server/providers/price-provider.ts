@@ -8,7 +8,7 @@
 export type PriceStatus = "FRESH" | "STALE" | "UNAVAILABLE";
 
 export interface PriceQuote {
-  /** Domain asset code, e.g. "USD", "GOLD_24K". */
+  /** Domain asset code, e.g. "USD", "GOLD_18K". */
   assetCode: string;
   /** Provider symbol the quote came from (diagnostics only). */
   providerCode: string | null;

@@ -1,5 +1,12 @@
 import { describe, expect, it, beforeEach } from "vitest";
-import { available, exceedsPrecision, normalizeForAsset, rialToToman, tomanToRial, q } from "@/lib/quantity";
+import {
+  available,
+  exceedsPrecision,
+  normalizeForAsset,
+  rialToToman,
+  tomanToRial,
+  q,
+} from "@/lib/quantity";
 import { ValuationService } from "@/server/services/valuation-service";
 import { MockPriceProvider } from "@/server/providers/mock-price-provider";
 import { isFresh, setPriceProvider } from "@/server/services/price-service";
@@ -21,8 +28,8 @@ describe("balance formula", () => {
 
 describe("precision rules", () => {
   it("allows 4 decimals for gold and rejects more", () => {
-    expect(exceedsPrecision("2.3575", "GOLD_24K")).toBe(false);
-    expect(exceedsPrecision("2.35755", "GOLD_24K")).toBe(true);
+    expect(exceedsPrecision("2.3575", "GOLD_18K")).toBe(false);
+    expect(exceedsPrecision("2.35755", "GOLD_18K")).toBe(true);
   });
 
   it("allows 2 decimals for FX and none for Rial", () => {
@@ -32,7 +39,7 @@ describe("precision rules", () => {
   });
 
   it("truncates rather than rounds up", () => {
-    expect(normalizeForAsset("2.99999", "GOLD_24K").toString()).toBe("2.9999");
+    expect(normalizeForAsset("2.99999", "GOLD_18K").toString()).toBe("2.9999");
   });
 });
 

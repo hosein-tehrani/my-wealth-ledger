@@ -1,6 +1,6 @@
 import { config } from "../config";
 import { Decimal, q } from "@/lib/quantity";
-import { GOLD_24K_CODE, IRR_CODE } from "@/lib/assets";
+import { GOLD_18K_CODE, IRR_CODE } from "@/lib/assets";
 import {
   PriceProviderError,
   type PriceProvider,
@@ -37,7 +37,7 @@ export class ServixPriceProvider implements PriceProvider {
 
   /** Domain code -> provider symbol. Gold mapping is configurable (spec §66). */
   providerCodeFor(assetCode: string): string {
-    if (assetCode === GOLD_24K_CODE) return config.price.gold24kProviderCode;
+    if (assetCode === GOLD_18K_CODE) return config.price.gold18kProviderCode;
     if (assetCode === IRR_CODE) {
       throw new PriceProviderError("IRR is the valuation unit and is not quoted");
     }
@@ -45,7 +45,7 @@ export class ServixPriceProvider implements PriceProvider {
   }
 
   private domainCodeFor(providerCode: string): string {
-    if (providerCode === config.price.gold24kProviderCode) return GOLD_24K_CODE;
+    if (providerCode === config.price.gold18kProviderCode) return GOLD_18K_CODE;
     return providerCode.replace(/_RLS$/i, "").toUpperCase();
   }
 
@@ -88,7 +88,7 @@ export class ServixPriceProvider implements PriceProvider {
     // Unit normalization happens in the adapter: the domain always receives
     // "Rial per one domain unit" (gold => Rial per gram).
     const normalized =
-      domainCode === GOLD_24K_CODE
+      domainCode === GOLD_18K_CODE
         ? q(value).div(q(config.price.goldQuoteGrams)).toFixed(6, Decimal.ROUND_DOWN)
         : value;
     if (q(normalized).lte(0)) return null;
@@ -154,7 +154,7 @@ export class ServixPriceProvider implements PriceProvider {
           labelFa: raw.labelFa ?? raw.name ?? domain,
           labelEn: raw.labelEn ?? raw.name ?? domain,
           assetType:
-            providerCode === config.price.gold24kProviderCode
+            providerCode === config.price.gold18kProviderCode
               ? ("GOLD" as const)
               : /_RLS$/i.test(providerCode) && domain.length === 3
                 ? ("FX" as const)

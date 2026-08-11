@@ -113,7 +113,7 @@ model LoginAttempt {
 // assetType: IRR | GOLD | FX
 model AssetCatalog {
   id           String  @id @default(cuid())
-  assetCode    String  @unique // domain code, e.g. IRR, GOLD_24K, USD, EUR
+  assetCode    String  @unique // domain code, e.g. IRR, GOLD_18K, USD, EUR
   assetType    String
   providerCode String? // provider symbol, e.g. Servix "code"
   labelFa      String

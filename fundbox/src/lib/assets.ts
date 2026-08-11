@@ -8,7 +8,7 @@
 export type AssetType = "IRR" | "GOLD" | "FX";
 
 export const IRR_CODE = "IRR";
-export const GOLD_24K_CODE = "GOLD_24K";
+export const GOLD_18K_CODE = "GOLD_18K";
 
 /** Decimal places allowed per asset type (spec §3, §96). */
 export const PRECISION: Record<AssetType, number> = {
@@ -47,11 +47,11 @@ export const SEED_ASSETS: AssetDefinition[] = [
     defaultColor: "#4FC3A1",
   },
   {
-    assetCode: GOLD_24K_CODE,
+    assetCode: GOLD_18K_CODE,
     assetType: "GOLD",
     labelFa: "طلای ۲۴ عیار",
-    labelEn: "24K Gold",
-    providerCode: null, // resolved from config.price.gold24kProviderCode
+    labelEn: "18K Gold",
+    providerCode: null, // resolved from config.price.gold18kProviderCode
     precision: 4,
     isPopular: true,
     displayOrder: 1,

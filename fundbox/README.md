@@ -26,16 +26,16 @@ tests read through the price cache, which needs the database file to exist.
 
 ## Environment
 
-| Variable | Purpose |
-| --- | --- |
-| `DATABASE_URL` | SQLite file, e.g. `file:./fundbox.db` |
-| `SESSION_SECRET` | keys the session-token hash (`openssl rand -hex 32`) |
-| `PRICE_PROVIDER` | `servix` or `mock` |
-| `SERVIX_API_KEY` | **server-only**; never exposed to the browser |
-| `SERVIX_BASE_URL` | provider base URL |
-| `PRICE_CACHE_TTL_SECONDS` | cache lifetime (default 7200 = 2h) — single source of truth |
-| `GOLD_24K_PROVIDER_CODE` | configurable provider symbol for 24K gold |
-| `INITIAL_ADMIN_USERNAME` / `INITIAL_ADMIN_PASSWORD` | bootstrap admin |
+| Variable                                            | Purpose                                                     |
+| --------------------------------------------------- | ----------------------------------------------------------- |
+| `DATABASE_URL`                                      | SQLite file, e.g. `file:./fundbox.db`                       |
+| `SESSION_SECRET`                                    | keys the session-token hash (`openssl rand -hex 32`)        |
+| `PRICE_PROVIDER`                                    | `servix` or `mock`                                          |
+| `SERVIX_API_KEY`                                    | **server-only**; never exposed to the browser               |
+| `SERVIX_BASE_URL`                                   | provider base URL                                           |
+| `PRICE_CACHE_TTL_SECONDS`                           | cache lifetime (default 7200 = 2h) — single source of truth |
+| `GOLD_18K_PROVIDER_CODE`                            | configurable provider symbol for 18K gold                   |
+| `INITIAL_ADMIN_USERNAME` / `INITIAL_ADMIN_PASSWORD` | bootstrap admin                                             |
 
 ## What is implemented (phases 1–5)
 

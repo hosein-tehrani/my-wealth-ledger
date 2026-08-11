@@ -29,7 +29,7 @@ interface DashboardPayload {
   chart: { assetCode: string; name: string; color: string; percent: number; valueRial: string }[];
 }
 
-const VALUATION_OPTIONS = ["IRR", "USD", "EUR", "CHF", "GOLD_24K"];
+const VALUATION_OPTIONS = ["IRR", "USD", "EUR", "CHF", "GOLD_18K"];
 
 export function AssetsDashboard({
   firstName,
@@ -66,7 +66,13 @@ export function AssetsDashboard({
           >
             {VALUATION_OPTIONS.map((code) => (
               <option key={code} value={code}>
-                {code === "IRR" ? (denomination === "TOMAN" ? "تومان" : "ریال") : code}
+                {code === "IRR"
+                  ? denomination === "TOMAN"
+                    ? "تومان"
+                    : "ریال"
+                  : code === "GOLD_18K"
+                    ? "طلا"
+                    : code}
               </option>
             ))}
           </select>
@@ -82,7 +88,9 @@ export function AssetsDashboard({
 
       <section aria-label="خلاصه دارایی" className="grid gap-3 sm:grid-cols-3">
         {isLoading || !data
-          ? [0, 1, 2].map((index) => <Skeleton key={index} className="h-24 rounded-[var(--radius-card)]" />)
+          ? [0, 1, 2].map((index) => (
+              <Skeleton key={index} className="h-24 rounded-[var(--radius-card)]" />
+            ))
           : (
               [
                 { label: "کل دارایی", value: data.kpis.totalDisplay, tone: "primary" },
@@ -95,7 +103,7 @@ export function AssetsDashboard({
                 <p className="num mt-1.5 text-xl font-extrabold tracking-tight">
                   {displayAssetCode === "IRR"
                     ? formatQuantity(kpi.value, "IRR", { denomination, withUnit: true })
-                    : `${kpi.value} ${displayAssetCode === "GOLD_24K" ? "گرم" : displayAssetCode}`}
+                    : `${kpi.value} ${displayAssetCode === "GOLD_18K" ? "گرم" : displayAssetCode}`}
                 </p>
               </Card>
             ))}
