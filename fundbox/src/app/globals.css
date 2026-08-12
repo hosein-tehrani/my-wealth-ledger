@@ -31,7 +31,7 @@
   --color-danger: var(--danger);
   --color-danger-foreground: var(--danger-foreground);
 
-  --font-sans: var(Vazirmatn), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-vazirmatn), "Vazirmatn", ui-sans-serif, system-ui, sans-serif;
 
   --radius-card: 1.5rem;
   --radius-field: 1rem;
