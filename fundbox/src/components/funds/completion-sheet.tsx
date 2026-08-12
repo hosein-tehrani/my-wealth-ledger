@@ -105,7 +105,7 @@ export function CompletionSheet({
   function manualSum(box: PreviewBox) {
     return box.members.reduce(
       (acc, member) =>
-        acc + Number(manual[box.fundBoxId]?.[member.userId] ?? member.returned || "0"),
+        acc + Number((manual[box.fundBoxId]?.[member.userId] ?? member.returned) || "0"),
       0,
     );
   }
