@@ -23,7 +23,8 @@ export const loginSchema = z.object({
 
 export const createBoxSchema = z.object({
   assetCode: z.string().trim().min(2).max(16).toUpperCase(),
-  name: z.string().trim().min(1, "یک نام برای دارایی انتخاب کن.").max(40),
+  // Optional: when omitted the catalog label for the asset is used.
+  name: z.string().trim().max(40).optional().or(z.literal("")),
   color: hexColor,
 });
 
