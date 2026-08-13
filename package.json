@@ -4,9 +4,9 @@
   "private": true,
   "description": "Fundbox — personal asset and fund management PWA (self-hostable)",
   "scripts": {
-    "dev": "next dev",
-    "build": "prisma generate && prisma migrate deploy && next build",
-    "start": "next start",
+    "dev": "prisma generate && prisma migrate deploy && tsx prisma/seed.ts && next dev -p 3000 -H 0.0.0.0",
+    "build": "prisma generate && prisma migrate deploy && tsx prisma/seed.ts && next build",
+    "start": "next start -p 3000 -H 0.0.0.0",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

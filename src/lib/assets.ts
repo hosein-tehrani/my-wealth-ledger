@@ -49,7 +49,7 @@ export const SEED_ASSETS: AssetDefinition[] = [
   {
     assetCode: GOLD_18K_CODE,
     assetType: "GOLD",
-    labelFa: "طلای ۲۴ عیار",
+    labelFa: "طلای ۱۸ عیار",
     labelEn: "18K Gold",
     providerCode: null, // resolved from config.price.gold18kProviderCode
     precision: 4,

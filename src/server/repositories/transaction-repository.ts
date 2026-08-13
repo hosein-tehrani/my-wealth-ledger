@@ -77,7 +77,11 @@ export const TransactionRepository = {
         orderBy: { createdAt: "desc" },
         skip: (filter.page - 1) * filter.pageSize,
         take: filter.pageSize,
-        include: { personalBox: { select: { name: true, color: true } } },
+        include: {
+          personalBox: { select: { name: true, color: true } },
+          fund: { select: { id: true, name: true } },
+          user: { select: { id: true, username: true, firstName: true, lastName: true } },
+        },
       }),
       db.personalTransaction.count({ where }),
     ]);

@@ -145,7 +145,7 @@ export class ServixPriceProvider implements PriceProvider {
     // are never guessed in application code.
     const payload = await this.request<unknown>("/assets/supported");
     return this.unwrap(payload)
-      .map((raw) => {
+      .map((raw): SupportedAsset | null => {
         const providerCode = raw.code ?? raw.slug;
         if (!providerCode) return null;
         const domain = this.domainCodeFor(providerCode);
@@ -155,10 +155,10 @@ export class ServixPriceProvider implements PriceProvider {
           labelEn: raw.labelEn ?? raw.name ?? domain,
           assetType:
             providerCode === config.price.gold18kProviderCode
-              ? ("GOLD" as const)
+              ? "GOLD"
               : /_RLS$/i.test(providerCode) && domain.length === 3
-                ? ("FX" as const)
-                : ("UNKNOWN" as const),
+                ? "FX"
+                : "UNKNOWN",
         };
       })
       .filter((item): item is SupportedAsset => item !== null);

@@ -5,6 +5,7 @@ All responses: `{ ok: true, data }` or `{ ok: false, error: { code, message } }`
 cookie and pass a same-origin check.
 
 ## Auth
+
 ```
 POST   /api/auth/login          { identifier, password }
 POST   /api/auth/logout
@@ -12,6 +13,7 @@ GET    /api/auth/me
 ```
 
 ## Personal assets
+
 ```
 GET    /api/assets/catalog
 GET    /api/assets/boxes
@@ -26,6 +28,7 @@ GET    /api/assets/activities?page
 ```
 
 ## Dashboard & prices
+
 ```
 GET    /api/dashboard?currency=IRR|USD|EUR|GOLD_18K|...
 GET    /api/prices?codes=USD,EUR
@@ -33,6 +36,7 @@ GET    /api/prices/:assetCode
 ```
 
 ## Profile
+
 ```
 GET    /api/profile
 PATCH  /api/profile

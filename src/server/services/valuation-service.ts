@@ -108,7 +108,9 @@ export const ValuationService = {
 
     const rial = q(amount).mul(source.valueRial);
     return {
-      convertedValue: rial.div(target.valueRial).toFixed(precisionOf(toAssetCode), Decimal.ROUND_DOWN),
+      convertedValue: rial
+        .div(target.valueRial)
+        .toFixed(precisionOf(toAssetCode), Decimal.ROUND_DOWN),
       targetAssetCode: toAssetCode,
       sourcePriceTimestamp: oldestTimestamp([source, target]),
       valuationStatus: status,
@@ -173,7 +175,9 @@ export const ValuationService = {
     const decimals = displayAssetCode === IRR_CODE ? 0 : precisionOf(displayAssetCode);
     /** NULL when the display asset itself has no price. */
     const toDisplay = (rial: Decimal): string | null =>
-      divisor === null || divisor.lte(0) ? null : rial.div(divisor).toFixed(decimals, Decimal.ROUND_DOWN);
+      divisor === null || divisor.lte(0)
+        ? null
+        : rial.div(divisor).toFixed(decimals, Decimal.ROUND_DOWN);
 
     const percentages = lines.map((line) => ({
       assetCode: line.assetCode,

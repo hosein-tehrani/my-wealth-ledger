@@ -39,7 +39,9 @@ export function LoginForm() {
       router.refresh();
     } catch (caught) {
       setError(
-        caught instanceof FundboxApiError ? caught.info.message : "ورود ناموفق بود. دوباره تلاش کن.",
+        caught instanceof FundboxApiError
+          ? caught.info.message
+          : "ورود ناموفق بود. دوباره تلاش کن.",
       );
     } finally {
       setLoading(false);

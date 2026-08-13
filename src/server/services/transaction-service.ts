@@ -46,7 +46,10 @@ export const TransactionService = {
       const box = await ownedBox(userId, boxId, tx);
       const amount = assertAmount(rawAmount, box.assetCode);
 
-      const usable = available(box.totalOwned as unknown as string, box.allocated as unknown as string);
+      const usable = available(
+        box.totalOwned as unknown as string,
+        box.allocated as unknown as string,
+      );
       if (amount.gt(usable)) {
         throw errors.insufficient(
           `موجودی قابل استفاده کافی نیست. حداکثر ${formatQuantity(usable, box.assetCode, { withUnit: true })} می‌توانی برداشت کنی.`,

@@ -1,6 +1,9 @@
 import { handle } from "@/server/http";
 import { requireUser } from "@/server/auth/session";
-import { TransactionRepository, type TransactionType } from "@/server/repositories/transaction-repository";
+import {
+  TransactionRepository,
+  type TransactionType,
+} from "@/server/repositories/transaction-repository";
 import { historyQuerySchema } from "@/server/validation/schemas";
 
 /** Server-side paginated financial history. Never unbounded (spec §35). */
@@ -35,6 +38,12 @@ export async function GET(request: Request) {
         note: item.note,
         boxName: item.personalBox?.name ?? null,
         boxColor: item.personalBox?.color ?? null,
+        fundId: item.fund?.id ?? null,
+        fundName: item.fund?.name ?? null,
+        actorName: item.user
+          ? [item.user.firstName, item.user.lastName].filter(Boolean).join(" ") ||
+            item.user.username
+          : null,
         createdAt: item.createdAt.toISOString(),
       })),
     };

@@ -14,7 +14,10 @@ export async function GET(request: Request) {
     const requested = url.searchParams.get("codes");
 
     const codes = requested
-      ? requested.split(",").map((code) => code.trim().toUpperCase()).filter(Boolean)
+      ? requested
+          .split(",")
+          .map((code) => code.trim().toUpperCase())
+          .filter(Boolean)
       : (await AssetCatalogRepository.listEnabled()).map((entry) => entry.assetCode);
 
     const prices = await PriceService.getPrices(codes);

@@ -80,9 +80,7 @@ export const FundService = {
             userId: row.userId,
             displayName: displayName(row.user),
             amount: row.amount.toString(),
-            percent: total.lte(0)
-              ? 0
-              : Number(q(row.amount).div(total).mul(100).toFixed(2)),
+            percent: total.lte(0) ? 0 : Number(q(row.amount).div(total).mul(100).toFixed(2)),
           })),
       };
     });
@@ -123,7 +121,12 @@ export const FundService = {
   async create(userId: string, input: { name: string; description?: string; color: string }) {
     return transaction(async (tx) => {
       const fund = await FundRepository.create(
-        { name: input.name, description: input.description ?? null, color: input.color, ownerId: userId },
+        {
+          name: input.name,
+          description: input.description ?? null,
+          color: input.color,
+          ownerId: userId,
+        },
         tx,
       );
       await FundRepository.addMember({ fundId: fund.id, userId, role: "OWNER" }, tx);
@@ -137,7 +140,11 @@ export const FundService = {
     });
   },
 
-  async addBox(userId: string, fundId: string, input: { assetCode: string; name?: string; color?: string }) {
+  async addBox(
+    userId: string,
+    fundId: string,
+    input: { assetCode: string; name?: string; color?: string },
+  ) {
     const fund = await requireOwner(userId, fundId);
     assertActive(fund.status as FundStatus);
 
@@ -194,7 +201,10 @@ export const FundService = {
       if (!personalBox) {
         throw errors.validation("برای این دارایی جعبه شخصی نداری. اول جعبه را بساز.");
       }
-      const usable = available(personalBox.totalOwned as unknown as string, personalBox.allocated as unknown as string);
+      const usable = available(
+        personalBox.totalOwned as unknown as string,
+        personalBox.allocated as unknown as string,
+      );
       if (amount.gt(usable)) {
         throw errors.insufficient(
           `موجودی قابل استفاده کافی نیست. حداکثر ${formatQuantity(usable, fundBox.assetCode, { withUnit: true })} می‌توانی به صندوق منتقل کنی.`,
@@ -256,8 +266,18 @@ export const FundService = {
       const ok = await FundRepository.applyAllocationDelta(fundBoxId, userId, amount.neg(), tx);
       if (!ok) throw errors.insufficient();
 
-      const personalBox = await AssetBoxService.ensureBox(userId, fundBox.assetCode, fundBox.color, tx);
-      const released = await PersonalBoxRepository.applyDelta(personalBox.id, q(0), amount.neg(), tx);
+      const personalBox = await AssetBoxService.ensureBox(
+        userId,
+        fundBox.assetCode,
+        fundBox.color,
+        tx,
+      );
+      const released = await PersonalBoxRepository.applyDelta(
+        personalBox.id,
+        q(0),
+        amount.neg(),
+        tx,
+      );
       if (!released) throw errors.internal();
 
       await TransactionRepository.record(
@@ -332,7 +352,8 @@ export async function requireMembership(userId: string, fundId: string, db: Tx =
 /** Management authority only. Owners never move another member's assets. */
 export async function requireOwner(userId: string, fundId: string, db: Tx = prisma) {
   const fund = await loadFund(fundId, db);
-  if (fund.ownerId !== userId) throw errors.forbidden("فقط مدیر صندوق می‌تواند این کار را انجام دهد.");
+  if (fund.ownerId !== userId)
+    throw errors.forbidden("فقط مدیر صندوق می‌تواند این کار را انجام دهد.");
   return fund;
 }
 
@@ -362,7 +383,8 @@ async function createBox(
   tx: Tx,
 ) {
   const catalogEntry = await AssetCatalogRepository.find(assetCode, tx);
-  const sortOrder = assetCode === IRR_CODE ? 0 : (await FundRepository.maxBoxSortOrder(fundId, tx)) + 1;
+  const sortOrder =
+    assetCode === IRR_CODE ? 0 : (await FundRepository.maxBoxSortOrder(fundId, tx)) + 1;
   return FundRepository.createBox(
     {
       fundId,

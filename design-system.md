@@ -8,17 +8,17 @@ color in a component** — use tokens and component variants.
 
 All colors are `oklch`. Light values on `:root`, dark on `.dark`.
 
-| Token | Role |
-| --- | --- |
-| `--background` / `--foreground` | page canvas and body text |
-| `--surface`, `--surface-2` | raised panels, inset rows |
-| `--card` / `--card-foreground` | card surfaces |
-| `--muted` / `--muted-foreground` | inset chips, secondary text |
-| `--primary` / `--primary-foreground` | violet brand action |
-| `--accent` / `--accent-foreground` | mint secondary action |
-| `--gold`, `--mint` | asset-flavored accents |
-| `--border`, `--input`, `--ring` | outlines and focus |
-| `--success`, `--warning`, `--danger` | status |
+| Token                                | Role                        |
+| ------------------------------------ | --------------------------- |
+| `--background` / `--foreground`      | page canvas and body text   |
+| `--surface`, `--surface-2`           | raised panels, inset rows   |
+| `--card` / `--card-foreground`       | card surfaces               |
+| `--muted` / `--muted-foreground`     | inset chips, secondary text |
+| `--primary` / `--primary-foreground` | violet brand action         |
+| `--accent` / `--accent-foreground`   | mint secondary action       |
+| `--gold`, `--mint`                   | asset-flavored accents      |
+| `--border`, `--input`, `--ring`      | outlines and focus          |
+| `--success`, `--warning`, `--danger` | status                      |
 
 **Status colors:** `--success` confirmations, `--warning` stale prices and offline,
 `--danger` destructive actions and validation errors.

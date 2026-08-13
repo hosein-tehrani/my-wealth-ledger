@@ -1,5 +1,10 @@
 import { prisma, type Tx } from "../db/prisma";
-import { identifierWhere, normalizeEmail, normalizePhone, normalizeUsername } from "../auth/identifiers";
+import {
+  identifierWhere,
+  normalizeEmail,
+  normalizePhone,
+  normalizeUsername,
+} from "../auth/identifiers";
 
 /** All User table access lives here. No Prisma calls from UI or route handlers. */
 export const UserRepository = {
@@ -46,11 +51,7 @@ export const UserRepository = {
     });
   },
 
-  updateProfile(
-    id: string,
-    data: Record<string, string | null | boolean>,
-    db: Tx = prisma,
-  ) {
+  updateProfile(id: string, data: Record<string, string | null | boolean>, db: Tx = prisma) {
     return db.user.update({ where: { id }, data });
   },
 

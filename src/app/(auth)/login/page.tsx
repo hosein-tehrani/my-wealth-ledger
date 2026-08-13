@@ -11,7 +11,9 @@ export const metadata: Metadata = {
 export default function LoginPage() {
   return (
     <main className="grid min-h-dvh place-items-center px-4 py-10">
-      <Suspense fallback={<Skeleton className="h-96 w-full max-w-sm rounded-[var(--radius-card)]" />}>
+      <Suspense
+        fallback={<Skeleton className="h-96 w-full max-w-sm rounded-[var(--radius-card)]" />}
+      >
         <LoginForm />
       </Suspense>
     </main>

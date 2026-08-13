@@ -166,8 +166,8 @@ export const FundLifecycleService = {
 
       for (const box of fund.boxes) {
         const precision = precisionOf(box.assetCode);
-        const allocations = (await FundRepository.listAllocations(box.id, tx)).filter((allocation) =>
-          q(allocation.amount).gt(0),
+        const allocations = (await FundRepository.listAllocations(box.id, tx)).filter(
+          (allocation) => q(allocation.amount).gt(0),
         );
         const shares = allocations.map((allocation) => q(allocation.amount));
         const total = sum(shares);
@@ -250,7 +250,9 @@ function manualReturns(
   const provided = new Map((entry.shares ?? []).map((share) => [share.userId, share.amount]));
   for (const userId of provided.keys()) {
     if (!allocations.some((allocation) => allocation.userId === userId)) {
-      throw errors.validation(`در «${box.name}» سهمی برای کاربری ثبت شده که در این جعبه سهمی ندارد.`);
+      throw errors.validation(
+        `در «${box.name}» سهمی برای کاربری ثبت شده که در این جعبه سهمی ندارد.`,
+      );
     }
   }
   const returns = allocations.map((allocation) => {

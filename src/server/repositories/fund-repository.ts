@@ -54,10 +54,7 @@ export const FundRepository = {
     });
   },
 
-  addMember(
-    input: { fundId: string; userId: string; role: "OWNER" | "MEMBER" },
-    db: Tx = prisma,
-  ) {
+  addMember(input: { fundId: string; userId: string; role: "OWNER" | "MEMBER" }, db: Tx = prisma) {
     return db.fundMember.create({
       data: { fundId: input.fundId, userId: input.userId, role: input.role },
     });
@@ -181,12 +178,7 @@ export const FundRepository = {
     });
   },
 
-  setStatus(
-    fundId: string,
-    status: "CANCELLED" | "COMPLETED",
-    at: Date,
-    db: Tx = prisma,
-  ) {
+  setStatus(fundId: string, status: "CANCELLED" | "COMPLETED", at: Date, db: Tx = prisma) {
     return db.fund.update({
       where: { id: fundId },
       data: {

@@ -135,14 +135,16 @@ export const PriceService = {
 
   async getPrice(assetCode: string): Promise<ResolvedPrice> {
     const prices = await this.getPrices([assetCode]);
-    return prices.get(assetCode) ?? {
-      assetCode,
-      valueRial: null,
-      status: "UNAVAILABLE",
-      businessTime: null,
-      fetchedAt: null,
-      provider: null,
-    };
+    return (
+      prices.get(assetCode) ?? {
+        assetCode,
+        valueRial: null,
+        status: "UNAVAILABLE",
+        businessTime: null,
+        fetchedAt: null,
+        provider: null,
+      }
+    );
   },
 
   /** Provider catalog discovery for the admin asset screen (spec §65). */

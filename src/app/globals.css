@@ -12,8 +12,6 @@
   font-weight: 500;
   font-style: normal;
 }
-/* Vazirmatn is loaded by next/font in src/app/layout.tsx and exposed as
-   --font-vazirmatn. No @font-face here: self-hosted files would 404. */
 
 @font-face {
   font-family: "Vazirmatn";
@@ -21,23 +19,22 @@
   font-weight: 700;
   font-style: normal;
 }
-*,html,
+*,
+html,
 body,
 #root {
   font-family: Vazirmatn !important;
 }
 @layer base {
   * {
-    font-family: 'Vazirmatn', sans-serif !important;
+    font-family: "Vazirmatn", sans-serif !important;
   }
-  
-  html, body {
-    font-family: 'Vazirmatn', sans-serif;
+
+  html,
+  body {
+    font-family: "Vazirmatn", sans-serif;
   }
 }
-/* Vazirmatn is loaded by next/font in src/app/layout.tsx and exposed as
-   --font-vazirmatn. No @font-face here: self-hosted files would 404. */
-
 /* ==========================================================================
    Fundbox design tokens. Documented in /design-system.md.
    No raw colors anywhere else in the codebase — always use these tokens.
@@ -66,7 +63,7 @@ body,
   --color-danger: var(--danger);
   --color-danger-foreground: var(--danger-foreground);
 
-  --font-sans: var(Vazirmatn), "Vazirmatn", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(Vazirmatn), ui-sans-serif, system-ui, sans-serif;
 
   --radius-card: 1.5rem;
   --radius-field: 1rem;

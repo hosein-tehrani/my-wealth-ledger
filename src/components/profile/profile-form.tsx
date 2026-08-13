@@ -79,16 +79,42 @@ export function ProfileForm() {
       <Card>
         <CardTitle>اطلاعات شخصی</CardTitle>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <Field label="نام" value={form.firstName ?? ""} onChange={(e) => setForm({ ...form, firstName: e.target.value })} />
-          <Field label="نام خانوادگی" value={form.lastName ?? ""} onChange={(e) => setForm({ ...form, lastName: e.target.value })} />
-          <Field label="نام کاربری" value={form.username ?? ""} readOnly dir="ltr" hint="برای تغییر نام کاربری با مدیر تماس بگیر." />
-          <Field label="ایمیل" value={form.email ?? ""} onChange={(e) => setForm({ ...form, email: e.target.value })} dir="ltr" />
-          <Field label="موبایل" value={form.phone ?? ""} onChange={(e) => setForm({ ...form, phone: e.target.value })} dir="ltr" />
+          <Field
+            label="نام"
+            value={form.firstName ?? ""}
+            onChange={(e) => setForm({ ...form, firstName: e.target.value })}
+          />
+          <Field
+            label="نام خانوادگی"
+            value={form.lastName ?? ""}
+            onChange={(e) => setForm({ ...form, lastName: e.target.value })}
+          />
+          <Field
+            label="نام کاربری"
+            value={form.username ?? ""}
+            readOnly
+            dir="ltr"
+            hint="برای تغییر نام کاربری با مدیر تماس بگیر."
+          />
+          <Field
+            label="ایمیل"
+            value={form.email ?? ""}
+            onChange={(e) => setForm({ ...form, email: e.target.value })}
+            dir="ltr"
+          />
+          <Field
+            label="موبایل"
+            value={form.phone ?? ""}
+            onChange={(e) => setForm({ ...form, phone: e.target.value })}
+            dir="ltr"
+          />
           <label className="space-y-1.5 text-sm">
             <span className="block font-medium">واحد نمایش پول ایران</span>
             <select
               value={form.irrDenomination ?? "TOMAN"}
-              onChange={(e) => setForm({ ...form, irrDenomination: e.target.value as "RIAL" | "TOMAN" })}
+              onChange={(e) =>
+                setForm({ ...form, irrDenomination: e.target.value as "RIAL" | "TOMAN" })
+              }
               className="tap-target w-full rounded-[var(--radius-field)] border border-input bg-surface px-3 py-2.5"
             >
               <option value="TOMAN">تومان</option>

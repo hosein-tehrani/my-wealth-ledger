@@ -7,6 +7,7 @@ import { Field } from "@/components/ui/field";
 import { Sheet } from "@/components/ui/sheet";
 import { api, FundboxApiError } from "@/lib/api-client";
 import { formatQuantity, type IrrDenomination } from "@/lib/formatting/number";
+import { formatNumericInput, cleanNumericValue } from "@/lib/formatting/number-input";
 import { rialToToman } from "@/lib/quantity";
 import type { BoxCardData } from "./box-card";
 
@@ -35,16 +36,20 @@ export function AmountSheet({
   if (!box) return null;
 
   const isToman = box.assetCode === "IRR" && denomination === "TOMAN";
-  const availableInput = isToman
-    ? rialToToman(box.available).toFixed(0)
-    : box.available;
+  const availableInput = isToman ? rialToToman(box.available).toFixed(0) : box.available;
 
   async function submit() {
     setError(null);
     setLoading(true);
     try {
+      const cleaned = cleanNumericValue(amount);
+      if (!cleaned || Number(cleaned) <= 0) {
+        setError("لطفاً یک مقدار معتبر وارد کنید.");
+        setLoading(false);
+        return;
+      }
       // Toman input is converted to canonical Rial before it reaches the API.
-      const payload = isToman ? String(Number(amount) * 10) : amount;
+      const payload = isToman ? String(Number(cleaned) * 10) : cleaned;
       await api.post(`/assets/boxes/${box!.id}/${mode}`, { amount: payload });
       toast.success(mode === "deposit" ? "واریز با موفقیت ثبت شد." : "برداشت با موفقیت ثبت شد.");
       setAmount("");
@@ -55,6 +60,10 @@ export function AmountSheet({
     } finally {
       setLoading(false);
     }
+  }
+
+  function handleAmountChange(value: string) {
+    setAmount(formatNumericInput(value));
   }
 
   return (
@@ -96,7 +105,7 @@ export function AmountSheet({
       <Field
         label="مقدار"
         value={amount}
-        onChange={(event) => setAmount(event.target.value)}
+        onChange={(event) => handleAmountChange(event.target.value)}
         inputMode="decimal"
         dir="ltr"
         error={error}
@@ -117,7 +126,7 @@ export function AmountSheet({
               variant="soft"
               pill
               className="h-8"
-              onClick={() => setAmount(availableInput)}
+              onClick={() => handleAmountChange(availableInput)}
             >
               همه
             </Button>

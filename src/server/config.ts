@@ -33,9 +33,8 @@ export const config = {
     provider: (process.env.PRICE_PROVIDER ?? "servix") as "servix" | "mock",
     cacheTtlSeconds: int("PRICE_CACHE_TTL_SECONDS", 7200),
     /**
-     * Servix catalog symbol for 24 karat gold per gram, quoted in Rial.
-     * Verified against the provider catalog: the code is GOLD_24_RLS
-     * (GOLD_18_RLS is 18K and must never be used for the 18K asset).
+     * Servix catalog symbol for 18 karat gold per gram, quoted in Rial.
+     * Verified against the provider catalog: the code is GOLD_18_RLS.
      */
     gold18kProviderCode: process.env.GOLD_18K_PROVIDER_CODE ?? "GOLD_18_RLS",
     /**

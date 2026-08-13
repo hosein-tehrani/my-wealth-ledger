@@ -14,7 +14,7 @@
 ## Product philosophy
 
 Fundbox is a **visual asset ledger** for one person and their shared funds. It records
-*declared* asset quantities and movements. It never touches real money, banks, brokers,
+_declared_ asset quantities and movements. It never touches real money, banks, brokers,
 or payment gateways.
 
 The single most important rule:

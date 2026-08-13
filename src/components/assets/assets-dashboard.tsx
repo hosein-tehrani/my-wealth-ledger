@@ -1,11 +1,13 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, TriangleAlert } from "lucide-react";
+import { History, Plus, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { BoxCard, type BoxCardData } from "@/components/assets/box-card";
 import { AmountSheet } from "@/components/assets/amount-sheet";
+import { AddBoxSheet } from "@/components/assets/add-box-sheet";
+import { HistoryDialog } from "@/components/assets/history-dialog";
 import { PortfolioDonut } from "@/components/charts/portfolio-donut";
 import { InstallBanner } from "@/components/pwa/install-banner";
 import { EmptyBoxIllustration } from "@/components/illustrations";
@@ -41,7 +43,11 @@ export function AssetsDashboard({
   const online = useOnlineStatus();
   const queryClient = useQueryClient();
   const { displayAssetCode, setDisplayAssetCode } = useValuationStore();
-  const [sheet, setSheet] = useState<{ box: BoxCardData; mode: "deposit" | "withdraw" } | null>(null);
+  const [sheet, setSheet] = useState<{ box: BoxCardData; mode: "deposit" | "withdraw" } | null>(
+    null,
+  );
+  const [addBoxOpen, setAddBoxOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
 
   const { data, isLoading } = useQuery({
     queryKey: ["dashboard", displayAssetCode],
@@ -57,26 +63,37 @@ export function AssetsDashboard({
           <h1 className="text-2xl font-extrabold tracking-tight">سلام {firstName} 👋</h1>
           <p className="mt-0.5 text-xs text-muted-foreground">دارایی‌های من</p>
         </div>
-        <label className="flex items-center gap-2 text-xs text-muted-foreground">
-          نمایش ارزش با
-          <select
-            value={displayAssetCode}
-            onChange={(event) => setDisplayAssetCode(event.target.value)}
-            className="tap-target rounded-[var(--radius-field)] border border-input bg-surface px-3 py-1.5 text-sm font-medium text-foreground"
+        <div className="flex items-center gap-2">
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => setHistoryOpen(true)}
+            className="text-xs"
           >
-            {VALUATION_OPTIONS.map((code) => (
-              <option key={code} value={code}>
-                {code === "IRR"
-                  ? denomination === "TOMAN"
-                    ? "تومان"
-                    : "ریال"
-                  : code === "GOLD_18K"
-                    ? "طلا"
-                    : code}
-              </option>
-            ))}
-          </select>
-        </label>
+            <History className="size-4 ms-1" aria-hidden />
+            تاریخچه
+          </Button>
+          <label className="flex items-center gap-2 text-xs text-muted-foreground">
+            نمایش ارزش با
+            <select
+              value={displayAssetCode}
+              onChange={(event) => setDisplayAssetCode(event.target.value)}
+              className="tap-target rounded-[var(--radius-field)] border border-input bg-surface px-3 py-1.5 text-sm font-medium text-foreground"
+            >
+              {VALUATION_OPTIONS.map((code) => (
+                <option key={code} value={code}>
+                  {code === "IRR"
+                    ? denomination === "TOMAN"
+                      ? "تومان"
+                      : "ریال"
+                    : code === "GOLD_18K"
+                      ? "طلا"
+                      : code}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
       </header>
 
       {data?.valuationStatus === "STALE" && data.oldestPriceTime ? (
@@ -125,12 +142,7 @@ export function AssetsDashboard({
       <section aria-label="جعبه‌های دارایی" className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-base font-bold">جعبه‌های دارایی</h2>
-          <Button
-            size="sm"
-            variant="soft"
-            disabled={!online}
-            onClick={() => toast.info("افزودن دارایی جدید از همین بخش انجام می‌شود.")}
-          >
+          <Button size="sm" variant="soft" disabled={!online} onClick={() => setAddBoxOpen(true)}>
             <Plus className="size-4" aria-hidden />
             افزودن دارایی
           </Button>
@@ -147,6 +159,15 @@ export function AssetsDashboard({
             <EmptyBoxIllustration className="mx-auto h-24 w-auto" />
             <p className="mt-3 text-sm font-semibold">هنوز دارایی دیگری نداری.</p>
             <CardMeta className="mt-1">طلا، دلار، یورو یا ارز موردنظرت را اضافه کن.</CardMeta>
+            <Button
+              size="sm"
+              className="mt-4"
+              disabled={!online}
+              onClick={() => setAddBoxOpen(true)}
+            >
+              <Plus className="size-4 ms-1" aria-hidden />
+              افزودن دارایی جدید
+            </Button>
           </Card>
         ) : (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -174,6 +195,19 @@ export function AssetsDashboard({
           onDone={refresh}
         />
       ) : null}
+
+      <AddBoxSheet
+        open={addBoxOpen}
+        existingAssetCodes={data?.boxes.map((b) => b.assetCode) ?? []}
+        onClose={() => setAddBoxOpen(false)}
+        onDone={refresh}
+      />
+
+      <HistoryDialog
+        open={historyOpen}
+        denomination={denomination}
+        onClose={() => setHistoryOpen(false)}
+      />
     </div>
   );
 }

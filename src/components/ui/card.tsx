@@ -18,7 +18,9 @@ export function Card({
 }
 
 export function CardHeader({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("mb-3 flex items-start justify-between gap-3", className)} {...props} />;
+  return (
+    <div className={cn("mb-3 flex items-start justify-between gap-3", className)} {...props} />
+  );
 }
 
 export function CardTitle({ className, ...props }: React.HTMLAttributes<HTMLHeadingElement>) {
