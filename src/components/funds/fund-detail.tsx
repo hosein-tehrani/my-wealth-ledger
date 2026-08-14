@@ -13,7 +13,10 @@ import { Sheet } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api, FundboxApiError } from "@/lib/api-client";
 import { formatJalaliDateTime } from "@/lib/formatting/date";
+import { cleanNumericValue, formatNumericInput } from "@/lib/formatting/number-input";
 import { formatQuantity, type IrrDenomination } from "@/lib/formatting/number";
+import { formatTransactionDescription } from "@/lib/formatting/transaction";
+import { TARGET_UNITS } from "@/components/funds/funds-overview";
 
 export interface FundDetail {
   id: string;
@@ -33,6 +36,13 @@ export interface FundDetail {
     myShare: string;
     shares: { userId: string; displayName: string; amount: string; percent: number }[];
   }[];
+  target: {
+    targetAmount: string;
+    targetAssetCode: string;
+    currentValue: string | null;
+    percent: number | null;
+    unavailable: boolean;
+  } | null;
   transactions: {
     id: string;
     assetCode: string;
@@ -46,6 +56,32 @@ export interface FundDetail {
 }
 
 type MoneyMode = "contribute" | "withdraw";
+
+interface PersonalBox {
+  id: string;
+  name: string;
+  assetCode: string;
+  available: string;
+}
+
+const toNumber = (value: string) => Number(cleanNumericValue(value) || "0");
+
+const NEW_ASSET = "__new__";
+
+/** 24K gold was removed from the product: only 18K gold is tracked. */
+const FUND_BOX_ASSETS = ["IRR", "USD", "EUR", "CHF", "GBP", "AED", "GOLD_18K"];
+
+const ASSET_LABELS: Record<string, string> = {
+  IRR: "تومان",
+  USD: "دلار آمریکا",
+  EUR: "یورو",
+  CHF: "فرانک سوئیس",
+  GBP: "پوند انگلیس",
+  AED: "درهم امارات",
+  GOLD_18K: "طلای ۱۸ عیار (گرم)",
+};
+
+const assetLabel = (code: string) => ASSET_LABELS[code] ?? code;
 
 export function FundDetailView({
   fundId,
@@ -61,12 +97,20 @@ export function FundDetailView({
   const [addingMember, setAddingMember] = useState(false);
   const [addingBox, setAddingBox] = useState(false);
   const [assetCode, setAssetCode] = useState("USD");
+  const [newAssetCode, setNewAssetCode] = useState("IRR");
   const [completing, setCompleting] = useState(false);
   const [cancelling, setCancelling] = useState(false);
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["fund", fundId],
     queryFn: () => api.get<FundDetail>(`/funds/${fundId}`),
+  });
+
+  // Availability is validated in the UI too, so members get instant feedback
+  // instead of a server error (the backend stays the source of truth).
+  const { data: personalBoxes } = useQuery({
+    queryKey: ["boxes"],
+    queryFn: () => api.get<PersonalBox[]>("/assets/boxes"),
   });
 
   const refresh = () => {
@@ -81,8 +125,9 @@ export function FundDetailView({
   const move = useMutation({
     mutationFn: () =>
       api.post(`/funds/${fundId}/${money!.mode === "contribute" ? "contribute" : "withdraw"}`, {
-        fundBoxId: money!.boxId,
-        amount,
+        fundBoxId: money!.boxId === NEW_ASSET ? undefined : money!.boxId,
+        assetCode: money!.boxId === NEW_ASSET ? newAssetCode : undefined,
+        amount: cleanNumericValue(amount),
       }),
     onSuccess: () => {
       toast.success("انجام شد.");
@@ -124,10 +169,49 @@ export function FundDetailView({
     onError: (error) => fail(error, "لغو صندوق انجام نشد."),
   });
 
-  if (isLoading || !data) return <Skeleton className="mt-4 h-64 rounded-[var(--radius-card)]" />;
+  if (isLoading) return <Skeleton className="mt-4 h-64 rounded-[var(--radius-card)]" />;
+
+  if (isError || !data) {
+    return (
+      <Card className="mt-4 space-y-3 text-center">
+        <p className="text-sm font-semibold">اطلاعات این صندوق بارگیری نشد.</p>
+        <Button size="sm" variant="soft" onClick={() => void refetch()}>
+          تلاش دوباره
+        </Button>
+      </Card>
+    );
+  }
 
   const readOnly = data.status !== "ACTIVE";
-  const activeBox = data.boxes.find((box) => box.id === money?.boxId);
+  const isNewAsset = money?.boxId === NEW_ASSET;
+  const activeBox = isNewAsset
+    ? {
+        id: NEW_ASSET,
+        name: assetLabel(newAssetCode),
+        assetCode: newAssetCode,
+        color: data.color,
+        myShare: "0",
+      }
+    : data.boxes.find((box) => box.id === money?.boxId);
+
+  const sourceBox = activeBox
+    ? personalBoxes?.find((box) => box.assetCode === activeBox.assetCode)
+    : undefined;
+  const availableSource = sourceBox?.available ?? "0";
+  const noAvailable = money?.mode === "contribute" && toNumber(availableSource) <= 0;
+  const limit =
+    money?.mode === "withdraw" ? (activeBox?.myShare ?? "0") : availableSource;
+  const typed = toNumber(amount);
+  const amountError =
+    amount.trim().length === 0
+      ? null
+      : typed <= 0
+        ? "مقدار باید بزرگ‌تر از صفر باشد."
+        : typed > toNumber(limit)
+          ? money?.mode === "withdraw"
+            ? "بیشتر از سهم خودت نمی‌توانی برداشت کنی."
+            : "بیشتر از موجودی قابل استفاده جعبه شخصی‌ات نمی‌توانی منتقل کنی."
+          : null;
 
   return (
     <div className="space-y-5 pt-2">
@@ -151,8 +235,50 @@ export function FundDetailView({
         ) : null}
       </header>
 
+      {data.target ? (
+        <Card className="space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <CardTitle>هدف صندوق</CardTitle>
+            <span className="num text-sm font-extrabold">
+              {formatQuantity(data.target.targetAmount, data.target.targetAssetCode, {
+                denomination,
+                withUnit: true,
+              })}
+            </span>
+          </div>
+          {data.target.currentValue === null ? (
+            <CardMeta>قیمت لحظه‌ای در دسترس نیست، درصد پیشرفت فعلاً محاسبه نمی‌شود.</CardMeta>
+          ) : (
+            <>
+              <div className="h-2 overflow-hidden rounded-full bg-muted">
+                <div
+                  className="h-full rounded-full"
+                  style={{
+                    width: `${Math.min(data.target.percent ?? 0, 100)}%`,
+                    background: data.color,
+                  }}
+                />
+              </div>
+              <CardMeta className="num">
+                ارزش فعلی صندوق:{" "}
+                {formatQuantity(data.target.currentValue, data.target.targetAssetCode, {
+                  denomination,
+                  withUnit: true,
+                })}{" "}
+                · {data.target.percent}٪ از هدف
+                {data.target.unavailable ? " (بخشی از دارایی‌ها بدون قیمت)" : ""}
+              </CardMeta>
+            </>
+          )}
+        </Card>
+      ) : null}
+
       {!readOnly ? (
         <div className="flex flex-wrap gap-2">
+          <Button size="sm" variant="soft" onClick={() => setMoney({ boxId: NEW_ASSET, mode: "contribute" })}>
+            <ArrowUpRight className="size-4" aria-hidden />
+            انتقال دارایی دیگر
+          </Button>
           {data.isOwner ? (
             <>
               <Button size="sm" variant="soft" onClick={() => setAddingMember(true)}>
@@ -263,8 +389,19 @@ export function FundDetailView({
                 <li key={item.id}>
                   <Card className="flex items-center justify-between gap-3 p-3.5">
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold">
-                        {item.actorName} · {item.type}
+                      <p className="text-sm font-semibold">
+                        {formatTransactionDescription(
+                          {
+                            type: item.type,
+                            direction: item.direction,
+                            amount: item.amount,
+                            assetCode: item.assetCode,
+                            fundName: data.name,
+                            actorName: item.actorName,
+                            note: item.note,
+                          },
+                          { denomination },
+                        )}
                       </p>
                       <CardMeta className="num">{formatJalaliDateTime(item.createdAt)}</CardMeta>
                     </div>
@@ -306,7 +443,7 @@ export function FundDetailView({
               <Button
                 className="flex-1"
                 loading={move.isPending}
-                disabled={amount.trim().length === 0}
+                disabled={amount.trim().length === 0 || amountError !== null || noAvailable}
                 onClick={() => move.mutate()}
               >
                 تأیید
@@ -314,17 +451,59 @@ export function FundDetailView({
             </div>
           }
         >
-          <Field
-            label="مقدار"
-            inputMode="decimal"
-            value={amount}
-            onChange={(event) => setAmount(event.target.value)}
-            hint={
-              money.mode === "withdraw"
-                ? `سهم من: ${formatQuantity(activeBox.myShare, activeBox.assetCode, { denomination, withUnit: true })}`
-                : undefined
-            }
-          />
+          <div className="space-y-3">
+            {isNewAsset ? (
+              <label className="block space-y-1.5 text-sm font-medium">
+                دارایی
+                <select
+                  value={newAssetCode}
+                  onChange={(event) => {
+                    setNewAssetCode(event.target.value);
+                    setAmount("");
+                  }}
+                  className="tap-target w-full rounded-[var(--radius-field)] border border-input bg-surface px-3 py-2.5 text-sm"
+                >
+                  {(personalBoxes ?? [])
+                    .filter((box) => toNumber(box.available) > 0)
+                    .map((box) => (
+                      <option key={box.id} value={box.assetCode}>
+                        {box.name}
+                      </option>
+                    ))}
+                </select>
+              </label>
+            ) : null}
+
+            {noAvailable ? (
+              <p className="rounded-[var(--radius-field)] bg-warning/15 px-3 py-2 text-xs font-medium">
+                موجودی قابل استفاده‌ای در جعبه شخصی «{activeBox.name}» نداری. اول به آن جعبه واریز
+                کن.
+              </p>
+            ) : (
+              <Field
+                label="مقدار"
+                inputMode="decimal"
+                dir="ltr"
+                value={amount}
+                error={amountError}
+                onChange={(event) => setAmount(formatNumericInput(event.target.value))}
+                hint={
+                  money.mode === "withdraw"
+                    ? `سهم من: ${formatQuantity(activeBox.myShare, activeBox.assetCode, { denomination, withUnit: true })}`
+                    : `قابل استفاده: ${formatQuantity(availableSource, activeBox.assetCode, { denomination, withUnit: true })}`
+                }
+                suffix={
+                  <button
+                    type="button"
+                    className="rounded-[var(--radius-pill)] bg-muted px-2.5 py-1 text-xs font-bold"
+                    onClick={() => setAmount(formatNumericInput(limit))}
+                  >
+                    همه
+                  </button>
+                }
+              />
+            )}
+          </div>
         </Sheet>
       ) : null}
 
@@ -371,9 +550,11 @@ export function FundDetailView({
             onChange={(event) => setAssetCode(event.target.value)}
             className="tap-target w-full rounded-[var(--radius-field)] border border-input bg-surface px-3 py-2.5 text-sm"
           >
-            {["USD", "EUR", "CHF", "GBP", "AED", "GOLD_18K", "GOLD_24K"].map((code) => (
+            {FUND_BOX_ASSETS.filter(
+              (code) => !data.boxes.some((box) => box.assetCode === code),
+            ).map((code) => (
               <option key={code} value={code}>
-                {code}
+                {assetLabel(code)}
               </option>
             ))}
           </select>
