@@ -13,6 +13,7 @@ import { Sheet } from "@/components/ui/sheet";
 import { api, FundboxApiError } from "@/lib/api-client";
 import { COLOR_PALETTE } from "@/lib/assets";
 import { formatQuantity, type IrrDenomination } from "@/lib/formatting/number";
+import { cleanNumericValue, formatNumericInput } from "@/lib/formatting/number-input";
 
 export interface FundListItem {
   id: string;
@@ -20,6 +21,9 @@ export interface FundListItem {
   description: string | null;
   color: string;
   status: "ACTIVE" | "CANCELLED" | "COMPLETED";
+  targetEnabled?: boolean;
+  targetAmount?: string | null;
+  targetAssetCode?: string | null;
   isOwner: boolean;
   memberCount: number;
   boxes: { id: string; name: string; assetCode: string; color: string; total: string; myShare: string }[];
@@ -37,12 +41,22 @@ export const STATUS_CLASSES: Record<FundListItem["status"], string> = {
   COMPLETED: "bg-primary/15 text-primary",
 };
 
+export const TARGET_UNITS = [
+  { code: "IRR", label: "تومان" },
+  { code: "GOLD_18K", label: "طلای ۱۸ عیار (گرم)" },
+  { code: "USD", label: "دلار آمریکا" },
+  { code: "EUR", label: "یورو" },
+  { code: "AED", label: "درهم امارات" },
+] as const;
+
 export function FundsOverview({ denomination }: { denomination: IrrDenomination }) {
   const queryClient = useQueryClient();
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [color, setColor] = useState<string>(COLOR_PALETTE[0]!);
+  const [targetAmount, setTargetAmount] = useState("");
+  const [targetAssetCode, setTargetAssetCode] = useState("IRR");
 
   const { data, isLoading } = useQuery({
     queryKey: ["funds"],
@@ -50,12 +64,20 @@ export function FundsOverview({ denomination }: { denomination: IrrDenomination 
   });
 
   const create = useMutation({
-    mutationFn: () => api.post<{ id: string }>("/funds", { name, description, color }),
+    mutationFn: () =>
+      api.post<{ id: string }>("/funds", {
+        name,
+        description,
+        color,
+        targetAmount: cleanNumericValue(targetAmount),
+        targetAssetCode: targetAmount ? targetAssetCode : "",
+      }),
     onSuccess: () => {
       toast.success("صندوق ساخته شد. جعبه تومان به‌صورت پیش‌فرض اضافه شد.");
       setCreating(false);
       setName("");
       setDescription("");
+      setTargetAmount("");
       void queryClient.invalidateQueries({ queryKey: ["funds"] });
     },
     onError: (error) =>
@@ -138,6 +160,30 @@ export function FundsOverview({ denomination }: { denomination: IrrDenomination 
             onChange={(event) => setDescription(event.target.value)}
             placeholder="هدف این صندوق چیست؟"
           />
+          <Field
+            label="هدف صندوق (اختیاری)"
+            value={targetAmount}
+            onChange={(event) => setTargetAmount(formatNumericInput(event.target.value))}
+            inputMode="decimal"
+            dir="ltr"
+            placeholder="۱۰۰,۰۰۰,۰۰۰"
+            hint="اگر هدفی نداری خالی بگذار؛ صندوق بدون هدف کار می‌کند."
+          />
+          <label className="block space-y-1.5 text-sm font-medium">
+            واحد هدف
+            <select
+              value={targetAssetCode}
+              onChange={(event) => setTargetAssetCode(event.target.value)}
+              disabled={targetAmount.length === 0}
+              className="tap-target w-full rounded-[var(--radius-field)] border border-input bg-surface px-3 py-2.5 text-sm disabled:opacity-50"
+            >
+              {TARGET_UNITS.map((unit) => (
+                <option key={unit.code} value={unit.code}>
+                  {unit.label}
+                </option>
+              ))}
+            </select>
+          </label>
           <fieldset>
             <legend className="mb-2 text-sm font-medium">رنگ صندوق</legend>
             <div className="flex flex-wrap gap-2">
@@ -211,6 +257,16 @@ function FundGrid({
                   </li>
                 ))}
               </ul>
+
+              {fund.targetEnabled && fund.targetAmount && fund.targetAssetCode ? (
+                <CardMeta className="num mt-2">
+                  هدف:{" "}
+                  {formatQuantity(fund.targetAmount, fund.targetAssetCode, {
+                    denomination,
+                    withUnit: true,
+                  })}
+                </CardMeta>
+              ) : null}
             </Card>
           </Link>
         </li>
