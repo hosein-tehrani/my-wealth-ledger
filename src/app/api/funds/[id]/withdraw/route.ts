@@ -12,6 +12,6 @@ export async function POST(request: Request, { params }: Params) {
     const user = await requireUser();
     const { id } = await params;
     const input = fundAmountSchema.parse(await request.json());
-    return FundService.withdraw(user.id, id, input.fundBoxId, input.amount);
+    return FundService.withdraw(user.id, id, input.fundBoxId!, input.amount);
   });
 }

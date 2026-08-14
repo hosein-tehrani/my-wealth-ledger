@@ -42,7 +42,7 @@ export function FundsOverview({ denomination }: { denomination: IrrDenomination 
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
-  const [color, setColor] = useState(COLOR_PALETTE[0]!);
+  const [color, setColor] = useState<string>(COLOR_PALETTE[0]!);
 
   const { data, isLoading } = useQuery({
     queryKey: ["funds"],
