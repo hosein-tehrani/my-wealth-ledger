@@ -12,6 +12,11 @@ export async function POST(request: Request, { params }: Params) {
     const user = await requireUser();
     const { id } = await params;
     const input = fundAmountSchema.parse(await request.json());
-    return FundService.contribute(user.id, id, input.fundBoxId, input.amount);
+    return FundService.contribute(
+      user.id,
+      id,
+      { fundBoxId: input.fundBoxId, assetCode: input.assetCode },
+      input.amount,
+    );
   });
 }

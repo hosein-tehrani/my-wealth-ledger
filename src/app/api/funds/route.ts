@@ -19,6 +19,8 @@ export async function POST(request: Request) {
       name: input.name,
       description: input.description || undefined,
       color: input.color,
+      targetAmount: input.targetAmount || undefined,
+      targetAssetCode: input.targetAssetCode || undefined,
     });
   });
 }
