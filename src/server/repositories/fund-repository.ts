@@ -41,15 +41,26 @@ export const FundRepository = {
   },
 
   create(
-    input: { name: string; description?: string | null; color: string; ownerId: string },
+    input: {
+      name: string;
+      description?: string | null;
+      color: string;
+      ownerId: string;
+      targetAmount?: string | null;
+      targetAssetCode?: string | null;
+    },
     db: Tx = prisma,
   ) {
+    const hasTarget = Boolean(input.targetAmount && input.targetAssetCode);
     return db.fund.create({
       data: {
         name: input.name,
         description: input.description ?? null,
         color: input.color,
         ownerId: input.ownerId,
+        targetEnabled: hasTarget,
+        targetAmount: hasTarget ? input.targetAmount : null,
+        targetAssetCode: hasTarget ? input.targetAssetCode : null,
       },
     });
   },

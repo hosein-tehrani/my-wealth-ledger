@@ -127,3 +127,17 @@ data is never authoritative.
 `tests/` covers the invariants: the balance formula, precision/truncation,
 Rial↔Toman conversion, cache TTL freshness, and provider-independent valuation
 including the `UNAVAILABLE` path. Any change to a financial rule needs a test.
+
+## Recent decisions (fund targets, contributions, history)
+
+* Fund targets are optional and stored as `targetEnabled` + `targetAmount` +
+  `targetAssetCode`. Progress is computed server-side through Rial and returned as
+  `target` on `GET /api/funds/:id`; unavailable prices yield `null`, never `0`.
+* `POST /api/funds/:id/contribute` accepts `assetCode` instead of `fundBoxId` and
+  creates the missing fund box inside the same transaction.
+* All money inputs use `formatNumericInput` / `cleanNumericValue`: grouped display,
+  Persian digits accepted, clean decimal strings sent to the API.
+* Client-side availability checks (available balance, own share, "all" button) are
+  UX only — the services re-validate every invariant.
+* Only 18K gold exists; keep 24K out of catalogs and selectors.
+* Do not touch font wiring — typography is settled.

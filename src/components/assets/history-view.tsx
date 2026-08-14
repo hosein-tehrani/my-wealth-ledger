@@ -106,7 +106,7 @@ export function HistoryView({ denomination }: { denomination: IrrDenomination })
               <option value="">همه دارایی‌ها</option>
               <option value="IRR">تومان / ریال</option>
               <option value="GOLD_18K">طلای ۱۸</option>
-              <option value="GOLD_24K">طلای ۲۴</option>
+              
               <option value="USD">دلار</option>
               <option value="EUR">یورو</option>
             </select>

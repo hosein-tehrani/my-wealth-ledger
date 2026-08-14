@@ -18,7 +18,8 @@ if (!globalForPrisma.prisma) {
   void prisma.$executeRawUnsafe("PRAGMA foreign_keys = ON;").catch(() => {
     /* pragma failures must not crash boot; migrations enforce FKs too */
   });
-  void prisma.$executeRawUnsafe("PRAGMA journal_mode = WAL;").catch(() => {});
+  // journal_mode returns a row, so it must go through $queryRawUnsafe.
+  void prisma.$queryRawUnsafe("PRAGMA journal_mode = WAL;").catch(() => {});
 }
 
 /** Transaction client type usable by repositories and services. */

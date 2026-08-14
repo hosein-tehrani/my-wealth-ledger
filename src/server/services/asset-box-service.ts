@@ -46,7 +46,7 @@ export const AssetBoxService = {
     return boxes.map(toView);
   },
 
-  async create(userId: string, input: { assetCode: string; name: string; color: string }) {
+  async create(userId: string, input: { assetCode: string; name?: string; color: string }) {
     const catalogEntry = await AssetCatalogRepository.find(input.assetCode);
     if (!catalogEntry || !catalogEntry.enabled) {
       throw errors.validation("این دارایی در حال حاضر پشتیبانی نمی‌شود.");
@@ -57,7 +57,7 @@ export const AssetBoxService = {
     const sortOrder = (await PersonalBoxRepository.maxSortOrder(userId)) + 1;
     const box = await PersonalBoxRepository.create({
       userId,
-      name: input.name,
+      name: input.name?.trim() || catalogEntry.labelFa,
       assetType: catalogEntry.assetType,
       assetCode: input.assetCode,
       color: input.color,

@@ -10,6 +10,7 @@ import { AssetCatalogRepository } from "../repositories/asset-catalog-repository
 import { TransactionRepository } from "../repositories/transaction-repository";
 import { UserRepository } from "../repositories/user-repository";
 import { AssetBoxService, ownedBox } from "./asset-box-service";
+import { ValuationService } from "./valuation-service";
 
 /**
  * FundService — fund creation, membership, boxes, and member-level money
@@ -53,6 +54,9 @@ export const FundService = {
         isOwner: fund.ownerId === userId,
         memberCount: fund.members.length,
         boxes,
+        targetEnabled: fund.targetEnabled,
+        targetAmount: fund.targetAmount?.toString() ?? null,
+        targetAssetCode: fund.targetAssetCode,
         createdAt: fund.createdAt.toISOString(),
         closedAt: fund.closedAt?.toISOString() ?? null,
       };
@@ -86,6 +90,7 @@ export const FundService = {
     });
 
     const activity = await FundRepository.fundTransactions(fundId, 40);
+    const target = await targetProgress(fund, boxes);
 
     return {
       id: fund.id,
@@ -99,6 +104,7 @@ export const FundService = {
       closedAt: fund.closedAt?.toISOString() ?? null,
       cancelledAt: fund.cancelledAt?.toISOString() ?? null,
       completedAt: fund.completedAt?.toISOString() ?? null,
+      target,
       members: fund.members.map((member) => ({
         userId: member.userId,
         displayName: displayName(member.user),
@@ -118,7 +124,26 @@ export const FundService = {
     };
   },
 
-  async create(userId: string, input: { name: string; description?: string; color: string }) {
+  async create(
+    userId: string,
+    input: {
+      name: string;
+      description?: string;
+      color: string;
+      targetAmount?: string;
+      targetAssetCode?: string;
+    },
+  ) {
+    let targetAmount: string | null = null;
+    let targetAssetCode: string | null = null;
+    if (input.targetAmount && input.targetAmount.length > 0) {
+      targetAssetCode = (input.targetAssetCode || IRR_CODE).toUpperCase();
+      const catalogEntry = await AssetCatalogRepository.find(targetAssetCode);
+      if (!catalogEntry || !catalogEntry.enabled) {
+        throw errors.validation("واحد هدف انتخاب‌شده پشتیبانی نمی‌شود.");
+      }
+      targetAmount = assertFundAmount(input.targetAmount, targetAssetCode).toString();
+    }
     return transaction(async (tx) => {
       const fund = await FundRepository.create(
         {
@@ -126,6 +151,8 @@ export const FundService = {
           description: input.description ?? null,
           color: input.color,
           ownerId: userId,
+          targetAmount,
+          targetAssetCode,
         },
         tx,
       );
@@ -186,15 +213,24 @@ export const FundService = {
    * Contribute from a personal box into a fund box of the SAME asset.
    * totalOwned is untouched; `allocated` rises. available = total - allocated.
    */
-  async contribute(userId: string, fundId: string, fundBoxId: string, rawAmount: string) {
+  async contribute(
+    userId: string,
+    fundId: string,
+    target: { fundBoxId?: string; assetCode?: string },
+    rawAmount: string,
+  ) {
     return transaction(async (tx) => {
       const fund = await loadFund(fundId, tx);
       assertActive(fund.status as FundStatus);
       const member = await FundRepository.findActiveMember(fundId, userId, tx);
       if (!member) throw errors.forbidden();
 
-      const fundBox = await FundRepository.findBox(fundBoxId, tx);
+      // Rule 13: contributing an asset the fund has no box for creates the box.
+      const fundBox = target.fundBoxId
+        ? await FundRepository.findBox(target.fundBoxId, tx)
+        : await resolveOrCreateBox(fundId, target.assetCode!, tx);
       if (!fundBox || fundBox.fundId !== fundId) throw errors.notFound("جعبه صندوق پیدا نشد.");
+      const fundBoxId = fundBox.id;
 
       const amount = assertFundAmount(rawAmount, fundBox.assetCode);
       const personalBox = await PersonalBoxRepository.findByAsset(userId, fundBox.assetCode, tx);
@@ -373,6 +409,62 @@ export async function upsertAllocationDelta(
   }
   const ok = await FundRepository.applyAllocationDelta(fundBox.id, userId, delta, tx);
   if (!ok) throw errors.insufficient();
+}
+
+/**
+ * Fund target progress. Every box total is converted to Rial and then to the
+ * target unit, so a mixed-asset fund still has one comparable number.
+ * Any unavailable price makes the whole progress unavailable (never a fake 0).
+ */
+async function targetProgress(
+  fund: { targetEnabled: boolean; targetAmount: unknown; targetAssetCode: string | null },
+  boxes: { assetCode: string; total: string }[],
+) {
+  if (!fund.targetEnabled || !fund.targetAmount || !fund.targetAssetCode) return null;
+  const targetAssetCode = fund.targetAssetCode;
+  const targetAmount = fund.targetAmount.toString();
+
+  let rial = ZERO;
+  let unavailable = false;
+  for (const box of boxes) {
+    if (q(box.total).lte(0)) continue;
+    const valued = await ValuationService.toRial(box.total, box.assetCode);
+    if (valued.convertedValue === null) {
+      unavailable = true;
+      continue;
+    }
+    rial = rial.plus(q(valued.convertedValue));
+  }
+
+  const converted =
+    targetAssetCode === IRR_CODE
+      ? rial.toString()
+      : (await ValuationService.fromRial(rial, targetAssetCode)).convertedValue;
+
+  if (converted === null) {
+    return { targetAmount, targetAssetCode, currentValue: null, percent: null, unavailable: true };
+  }
+  const percent = q(targetAmount).lte(0)
+    ? 0
+    : Number(q(converted).div(q(targetAmount)).mul(100).toFixed(2));
+  return {
+    targetAmount,
+    targetAssetCode,
+    currentValue: converted,
+    percent: Math.min(percent, 999),
+    unavailable,
+  };
+}
+
+/** Returns the fund box for an asset, creating it when absent (rule 13). */
+export async function resolveOrCreateBox(fundId: string, assetCode: string, tx: Tx) {
+  const existing = await FundRepository.findBoxByAsset(fundId, assetCode, tx);
+  if (existing) return existing;
+  const catalogEntry = await AssetCatalogRepository.find(assetCode, tx);
+  if (!catalogEntry || !catalogEntry.enabled) {
+    throw errors.validation("این دارایی در حال حاضر پشتیبانی نمی‌شود.");
+  }
+  return createBox(fundId, assetCode, undefined, undefined, tx);
 }
 
 async function createBox(

@@ -144,7 +144,7 @@ export function AssetsDashboard({
           <h2 className="text-base font-bold">جعبه‌های دارایی</h2>
           <Button size="sm" variant="soft" disabled={!online} onClick={() => setAddBoxOpen(true)}>
             <Plus className="size-4" aria-hidden />
-            افزودن دارایی
+            افزودن جعبه
           </Button>
         </div>
 
@@ -166,7 +166,7 @@ export function AssetsDashboard({
               onClick={() => setAddBoxOpen(true)}
             >
               <Plus className="size-4 ms-1" aria-hidden />
-              افزودن دارایی جدید
+              افزودن جعبه جدید
             </Button>
           </Card>
         ) : (
