@@ -58,3 +58,11 @@ next slice.
 
 `agent.md` (read first), `design-system.md`, and `docs/` —
 `architecture.md`, `database.md`, `business-rules.md`, `api.md`, `valuation.md`, `pwa.md`.
+
+## Troubleshooting
+
+* **`prisma migrate deploy` fails with "Schema engine error"** — the dev/build
+  scripts automatically fall back to `node prisma/apply-migrations.mjs`, which
+  applies the same migration SQL through Node's built-in SQLite driver. Delete
+  leftover `prisma/fundbox.db-wal` / `prisma/fundbox.db-shm` files if the
+  database file itself is missing.
