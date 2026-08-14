@@ -46,5 +46,34 @@ POST   /api/profile/password    { currentPassword, newPassword }
 Amounts are decimal strings in the asset's own unit. Toman input is converted to
 Rial client-side before submission; the server always stores Rial.
 
-Fund and admin endpoints (`/api/funds/*`, `/api/invitations/*`, `/api/admin/*`)
-follow the same envelope and arrive with phases 6–9.
+## Funds
+
+```
+GET    /api/funds
+POST   /api/funds                        { name, description?, color, targetAmount?, targetAssetCode? }
+GET    /api/funds/:id
+POST   /api/funds/:id/boxes              { assetCode, name?, color? }
+POST   /api/funds/:id/members            { identifier }
+POST   /api/funds/:id/contribute         { fundBoxId? | assetCode, amount }
+POST   /api/funds/:id/withdraw           { fundBoxId, amount }
+GET    /api/funds/:id/completion-preview
+POST   /api/funds/:id/complete           { note?, boxes: [{ fundBoxId, consumed, distribution, shares? }] }
+POST   /api/funds/:id/cancel             { note? }
+```
+
+Notes:
+
+* `targetAmount` is optional; sending an empty string creates a fund with no
+  target. `targetAssetCode` defaults to `IRR` when a target amount is present.
+* `GET /api/funds/:id` returns `target: { targetAmount, targetAssetCode,
+  currentValue, percent, unavailable } | null`. Every fund box total is
+  converted to Rial and then to the target unit. If a price is unavailable,
+  `currentValue`/`percent` are `null` — never a fake `0`.
+* `contribute` accepts either an existing `fundBoxId` or an `assetCode`. With an
+  `assetCode` the fund box is created inside the same transaction, so members can
+  contribute an asset the fund does not track yet.
+* Amounts may arrive with thousand separators or Persian digits; they are
+  normalized server-side before validation.
+
+Admin and invitation endpoints (`/api/admin/*`, `/api/invitations/*`) arrive with
+phase 10.

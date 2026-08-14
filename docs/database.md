@@ -24,3 +24,14 @@ All timestamps are stored in UTC; Jalali rendering is presentation only.
 `PersonalBoxRepository.applyDelta`, a single guarded `UPDATE` that refuses any write
 where `totalOwned < 0`, `allocated < 0`, or `allocated > totalOwned`. `available` is
 always derived, never stored.
+
+## Applying migrations without the Prisma schema engine
+
+`npm run dev` and `npm run build` first try `prisma migrate deploy`. On hosts
+where Prisma's schema engine binary cannot start, they fall back to
+`node prisma/apply-migrations.mjs`, which applies the same
+`prisma/migrations/*/migration.sql` files with Node's built-in SQLite driver and
+records them in `_prisma_migrations`. It is idempotent and safe to re-run.
+
+If SQLite reports a startup error, delete stale `prisma/fundbox.db-wal` and
+`prisma/fundbox.db-shm` files left behind by an interrupted process.
