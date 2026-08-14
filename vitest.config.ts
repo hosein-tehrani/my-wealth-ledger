@@ -8,6 +8,7 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["tests/**/*.test.ts"],
+    globalSetup: ["./tests/setup-db.ts"],
     env: {
       PRICE_PROVIDER: "mock",
       PRICE_CACHE_TTL_SECONDS: "7200",
