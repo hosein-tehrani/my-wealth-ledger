@@ -76,6 +76,7 @@ describe("valuation via the provider abstraction", () => {
     setPriceProvider(new MockPriceProvider({}));
     const result = await ValuationService.toRial("1", "SEK");
     expect(result.valuationStatus).toBe("UNAVAILABLE");
-    expect(result.convertedValue).toBe("0");
+    // Unavailable prices must never be fabricated as a number.
+    expect(result.convertedValue).toBeNull();
   });
 });
