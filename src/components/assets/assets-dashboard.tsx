@@ -166,7 +166,7 @@ export function AssetsDashboard({
               onClick={() => setAddBoxOpen(true)}
             >
               <Plus className="size-4 ms-1" aria-hidden />
-              افزودن دارایی جدید
+              افزودن جعبه جدید
             </Button>
           </Card>
         ) : (
