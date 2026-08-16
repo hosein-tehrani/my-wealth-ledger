@@ -59,8 +59,8 @@ export const AdminService = {
       role: user.role as "USER" | "ADMIN",
       status: user.status as "ACTIVE" | "DISABLED",
       mustChangePassword: user.mustChangePassword,
-      boxCount: user._count.personalBoxes,
-      fundCount: user._count.fundMemberships,
+      boxCount: user._count.boxes,
+      fundCount: user._count.memberships,
       createdAt: user.createdAt.toISOString(),
     }));
   },
