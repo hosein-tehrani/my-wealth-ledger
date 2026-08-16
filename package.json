@@ -15,9 +15,9 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:studio": "prisma studio",
-    "db:seed": "tsx prisma/seed.ts",
+    "db:seed": "tsx --env-file-if-exists=.env prisma/seed.ts",
     "setup": "prisma migrate dev --name init && tsx prisma/seed.ts",
-    "db:sync": "prisma migrate deploy || node prisma/apply-migrations.mjs"
+    "db:sync": "prisma migrate deploy || node --env-file-if-exists=.env prisma/apply-migrations.mjs"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
