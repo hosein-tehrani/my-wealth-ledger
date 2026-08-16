@@ -26,7 +26,7 @@ export default function NotFound() {
             ممکن است نشانی را اشتباه وارد کرده باشی یا این بخش دیگر در دسترس نباشد.
           </CardMeta>
         </div>
-        <Button asChild size="block" className="mt-2">
+        <Button size="block" className="mt-2">
           <Link href="/assets">
             <Home className="size-4" aria-hidden />
             بازگشت به خانه
