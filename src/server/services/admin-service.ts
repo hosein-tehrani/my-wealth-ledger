@@ -46,7 +46,7 @@ export const AdminService = {
           }
         : undefined,
       orderBy: [{ role: "asc" }, { createdAt: "asc" }],
-      include: { _count: { select: { personalBoxes: true, fundMemberships: true } } },
+      include: { _count: { select: { boxes: true, memberships: true } } },
     });
 
     return users.map((user) => ({
