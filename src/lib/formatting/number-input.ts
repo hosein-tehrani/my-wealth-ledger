@@ -12,7 +12,7 @@ export function cleanNumericValue(input: string): string {
   // Replace Persian decimal '٫' with '.'
   ascii = ascii.replace(/٫/g, ".");
   // Strip commas and whitespace
-  ascii = ascii.replace(/,/g, "").replace(/\s+/g, "");
+  ascii = ascii.replace(/[,٬]/g, "").replace(/\s+/g, "");
 
   // Keep digits and at most one decimal point
   const parts = ascii.split(".");

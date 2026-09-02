@@ -3,7 +3,7 @@ import { requireUser } from "@/server/auth/session";
 import { AssetCatalogRepository } from "@/server/repositories/asset-catalog-repository";
 import { SEED_ASSETS } from "@/lib/assets";
 
-/** Enabled asset catalog for the "add asset" sheet. */
+/** Enabled asset catalog for the "add box" sheet. */
 export async function GET() {
   return handle(async () => {
     await requireUser();

@@ -41,6 +41,11 @@ export class PriceProviderError extends Error {
   constructor(
     message: string,
     readonly cause?: unknown,
+    readonly details?: {
+      status?: number;
+      code?: string;
+      retryable?: boolean;
+    },
   ) {
     super(message);
     this.name = "PriceProviderError";

@@ -88,4 +88,21 @@ export const TransactionRepository = {
 
     return { items, total, page: filter.page, pageSize: filter.pageSize };
   },
+
+  async activityPage(
+    input: { userId: string; page: number; pageSize: number },
+    db: Tx = prisma,
+  ) {
+    const where = { userId: input.userId };
+    const [items, total] = await Promise.all([
+      db.auditLog.findMany({
+        where,
+        orderBy: { createdAt: "desc" },
+        skip: (input.page - 1) * input.pageSize,
+        take: input.pageSize,
+      }),
+      db.auditLog.count({ where }),
+    ]);
+    return { items, total, page: input.page, pageSize: input.pageSize };
+  },
 };

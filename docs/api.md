@@ -75,5 +75,20 @@ Notes:
 * Amounts may arrive with thousand separators or Persian digits; they are
   normalized server-side before validation.
 
-Admin and invitation endpoints (`/api/admin/*`, `/api/invitations/*`) arrive with
-phase 10.
+## Admin user management
+
+All routes below require an active database-backed `ADMIN` session.
+
+```
+GET    /api/admin/users?q=term
+POST   /api/admin/users                  { username, password, firstName?, lastName?, email?, phone?, role, mustChangePassword }
+PATCH  /api/admin/users/:id              { username?, firstName?, lastName?, email?, phone?, role?, status?, password? }
+GET    /api/admin/users/:id/assets?currency=IRR|USD|EUR|GOLD_18K
+```
+
+Creating a user, creating their default Toman Box, and recording the admin
+activity are atomic. Disabling an account or resetting its password revokes all
+active sessions in the same transaction. The final active administrator cannot
+be disabled or demoted.
+
+Invitation endpoints are reserved for a later feature phase.

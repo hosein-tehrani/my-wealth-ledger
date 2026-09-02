@@ -14,6 +14,7 @@ import { api, FundboxApiError } from "@/lib/api-client";
 import { COLOR_PALETTE } from "@/lib/assets";
 import { formatQuantity, type IrrDenomination } from "@/lib/formatting/number";
 import { cleanNumericValue, formatNumericInput } from "@/lib/formatting/number-input";
+import { tomanToRial } from "@/lib/quantity";
 
 export interface FundListItem {
   id: string;
@@ -47,6 +48,13 @@ export const TARGET_UNITS = [
   { code: "USD", label: "دلار آمریکا" },
   { code: "EUR", label: "یورو" },
   { code: "AED", label: "درهم امارات" },
+  { code: "CHF", label: "فرانک سوئیس" },
+  { code: "GBP", label: "پوند انگلیس" },
+  { code: "CAD", label: "دلار کانادا" },
+  { code: "TRY", label: "لیر ترکیه" },
+  { code: "AUD", label: "دلار استرالیا" },
+  { code: "JPY", label: "ین ژاپن" },
+  { code: "CNY", label: "یوان چین" },
 ] as const;
 
 export function FundsOverview({ denomination }: { denomination: IrrDenomination }) {
@@ -57,6 +65,7 @@ export function FundsOverview({ denomination }: { denomination: IrrDenomination 
   const [color, setColor] = useState<string>(COLOR_PALETTE[0]!);
   const [targetAmount, setTargetAmount] = useState("");
   const [targetAssetCode, setTargetAssetCode] = useState("IRR");
+  const [targetSearch, setTargetSearch] = useState("");
 
   const { data, isLoading } = useQuery({
     queryKey: ["funds"],
@@ -64,16 +73,22 @@ export function FundsOverview({ denomination }: { denomination: IrrDenomination 
   });
 
   const create = useMutation({
-    mutationFn: () =>
-      api.post<{ id: string }>("/funds", {
+    mutationFn: () => {
+      const cleanTarget = cleanNumericValue(targetAmount);
+      const canonicalTarget =
+        cleanTarget && targetAssetCode === "IRR" && denomination === "TOMAN"
+          ? tomanToRial(cleanTarget).toString()
+          : cleanTarget;
+      return api.post<{ id: string }>("/funds", {
         name,
         description,
         color,
-        targetAmount: cleanNumericValue(targetAmount),
+        targetAmount: canonicalTarget,
         targetAssetCode: targetAmount ? targetAssetCode : "",
-      }),
+      });
+    },
     onSuccess: () => {
-      toast.success("صندوق ساخته شد. جعبه تومان به‌صورت پیش‌فرض اضافه شد.");
+      toast.success("صندوق ساخته شد. باکس تومان به‌صورت پیش‌فرض اضافه شد.");
       setCreating(false);
       setName("");
       setDescription("");
@@ -111,7 +126,7 @@ export function FundsOverview({ denomination }: { denomination: IrrDenomination 
           <EmptyBoxIllustration className="mx-auto h-24 w-auto" />
           <p className="mt-3 text-sm font-semibold">هنوز صندوقی نداری.</p>
           <CardMeta className="mt-1">
-            یک صندوق بساز، اعضا را اضافه کن و از جعبه‌های شخصی خودت به آن منتقل کن.
+            یک صندوق بساز، اعضا را اضافه کن و از باکس‌های شخصی خودت به آن منتقل کن.
           </CardMeta>
         </Card>
       ) : (
@@ -130,7 +145,7 @@ export function FundsOverview({ denomination }: { denomination: IrrDenomination 
         open={creating}
         onOpenChange={setCreating}
         title="صندوق جدید"
-        description="هر صندوق با یک جعبه تومان ساخته می‌شود؛ بقیه دارایی‌ها را بعداً اضافه کن."
+        description="هر صندوق با یک باکس تومان ساخته می‌شود؛ بقیه دارایی‌ها را بعداً اضافه کن."
         footer={
           <div className="flex gap-2">
             <Button variant="ghost" className="flex-1" onClick={() => setCreating(false)}>
@@ -169,6 +184,14 @@ export function FundsOverview({ denomination }: { denomination: IrrDenomination 
             placeholder="۱۰۰,۰۰۰,۰۰۰"
             hint="اگر هدفی نداری خالی بگذار؛ صندوق بدون هدف کار می‌کند."
           />
+          {targetAmount.length > 0 ? (
+            <Field
+              label="جست‌وجوی واحد هدف"
+              value={targetSearch}
+              onChange={(event) => setTargetSearch(event.target.value)}
+              placeholder="مثلاً یورو یا EUR"
+            />
+          ) : null}
           <label className="block space-y-1.5 text-sm font-medium">
             واحد هدف
             <select
@@ -177,9 +200,19 @@ export function FundsOverview({ denomination }: { denomination: IrrDenomination 
               disabled={targetAmount.length === 0}
               className="tap-target w-full rounded-[var(--radius-field)] border border-input bg-surface px-3 py-2.5 text-sm disabled:opacity-50"
             >
-              {TARGET_UNITS.map((unit) => (
+              {TARGET_UNITS.filter(
+                (unit) =>
+                  unit.code === targetAssetCode ||
+                  `${unit.label} ${unit.code}`
+                    .toLocaleLowerCase("fa")
+                    .includes(targetSearch.trim().toLocaleLowerCase("fa")),
+              ).map((unit) => (
                 <option key={unit.code} value={unit.code}>
-                  {unit.label}
+                  {unit.code === "IRR"
+                    ? denomination === "TOMAN"
+                      ? "تومان"
+                      : "ریال"
+                    : unit.label}
                 </option>
               ))}
             </select>

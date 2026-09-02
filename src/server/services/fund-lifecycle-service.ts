@@ -1,7 +1,7 @@
 import { proportionalSplit, sum } from "@/lib/allocation";
 import { precisionOf } from "@/lib/assets";
 import { formatQuantity } from "@/lib/formatting/number";
-import { Decimal, q, ZERO } from "@/lib/quantity";
+import { Decimal, exceedsPrecision, q, ZERO } from "@/lib/quantity";
 import { transaction, type Tx } from "../db/prisma";
 import { errors } from "../errors";
 import { FundRepository } from "../repositories/fund-repository";
@@ -158,7 +158,7 @@ export const FundLifecycleService = {
       const plans = new Map(plan.boxes.map((entry) => [entry.fundBoxId, entry]));
       for (const id of plans.keys()) {
         if (!fund.boxes.some((box) => box.id === id)) {
-          throw errors.validation("یکی از جعبه‌های ارسال‌شده به این صندوق تعلق ندارد.");
+          throw errors.validation("یکی از باکس‌های ارسال‌شده به این صندوق تعلق ندارد.");
         }
       }
 
@@ -177,7 +177,7 @@ export const FundLifecycleService = {
         const consumed = clampConsumed(entry?.consumed ?? "0", total, box.assetCode);
         if (entry && q(entry.consumed).gt(total)) {
           throw errors.validation(
-            `مقدار مصرف‌شده در «${box.name}» از موجودی جعبه بیشتر است (حداکثر ${formatQuantity(total, box.assetCode, { withUnit: true })}).`,
+            `مقدار مصرف‌شده در «${box.name}» از موجودی باکس بیشتر است (حداکثر ${formatQuantity(total, box.assetCode, { withUnit: true })}).`,
           );
         }
         const remainder = total.minus(consumed);
@@ -237,6 +237,11 @@ function clampConsumed(raw: string, total: Decimal, assetCode: string): Decimal 
   if (!value.isFinite() || value.lt(0)) {
     throw errors.validation("مقدار مصرف‌شده نمی‌تواند منفی باشد.");
   }
+  if (exceedsPrecision(value, assetCode)) {
+    throw errors.precision(
+      `برای این باکس حداکثر ${precisionOf(assetCode)} رقم اعشار مجاز است.`,
+    );
+  }
   return Decimal.min(value, total).toDecimalPlaces(precisionOf(assetCode), Decimal.ROUND_DOWN);
 }
 
@@ -251,7 +256,7 @@ function manualReturns(
   for (const userId of provided.keys()) {
     if (!allocations.some((allocation) => allocation.userId === userId)) {
       throw errors.validation(
-        `در «${box.name}» سهمی برای کاربری ثبت شده که در این جعبه سهمی ندارد.`,
+        `در «${box.name}» سهمی برای کاربری ثبت شده که در این باکس سهمی ندارد.`,
       );
     }
   }

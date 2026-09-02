@@ -48,6 +48,8 @@ export const config = {
   servix: {
     baseUrl: process.env.SERVIX_BASE_URL ?? "https://servix.cc/api/v1",
     apiKey: process.env.SERVIX_API_KEY ?? "",
+    timeoutMs: Math.max(1_000, int("SERVIX_TIMEOUT_MS", 15_000)),
+    maxRetries: Math.max(0, Math.min(3, int("SERVIX_MAX_RETRIES", 1))),
   },
 
   bootstrap: {

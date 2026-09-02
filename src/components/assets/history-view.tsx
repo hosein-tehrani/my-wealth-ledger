@@ -10,6 +10,11 @@ import { EmptyBoxIllustration } from "@/components/illustrations";
 import { api } from "@/lib/api-client";
 import { formatJalaliDateTime } from "@/lib/formatting/date";
 import { formatQuantity, type IrrDenomination } from "@/lib/formatting/number";
+import {
+  formatAuditActionDescription,
+  formatTransactionDescription,
+  TRANSACTION_TYPE_LABELS,
+} from "@/lib/formatting/transaction";
 
 interface FinancialItem {
   id: string;
@@ -20,6 +25,8 @@ interface FinancialItem {
   note: string | null;
   boxName: string | null;
   boxColor: string | null;
+  fundName?: string | null;
+  actorName?: string | null;
   createdAt: string;
 }
 
@@ -35,31 +42,6 @@ interface Page<T> {
   hasMore: boolean;
   items: T[];
 }
-
-const TYPE_LABELS: Record<string, string> = {
-  DEPOSIT: "واریز",
-  WITHDRAW: "برداشت",
-  FUND_CONTRIBUTION: "انتقال به صندوق",
-  FUND_WITHDRAWAL: "برگشت از صندوق",
-  FUND_RETURN_FUND_CANCELLED: "بازگشت به دلیل لغو صندوق",
-  FUND_RETURN_FUND_COMPLETED: "بازگشت پس از اتمام صندوق",
-  FUND_CONSUMPTION: "مصرف در صندوق",
-  FUND_REDISTRIBUTION: "بازتوزیع بین اعضا",
-};
-
-const ACTION_LABELS: Record<string, string> = {
-  BOX_CREATED: "ساخت جعبه دارایی",
-  BOX_RENAMED: "تغییر نام جعبه",
-  BOX_RECOLORED: "تغییر رنگ جعبه",
-  BOX_DELETED: "حذف جعبه",
-  BOXES_REORDERED: "مرتب‌سازی جعبه‌ها",
-  PROFILE_UPDATED: "به‌روزرسانی پروفایل",
-  PASSWORD_CHANGED: "تغییر رمز عبور",
-  FUND_CREATED: "ساخت صندوق",
-  MEMBER_ADDED: "افزودن عضو به صندوق",
-  FUND_CANCELLED: "لغو صندوق",
-  FUND_COMPLETED: "اتمام صندوق",
-};
 
 export function HistoryView({ denomination }: { denomination: IrrDenomination }) {
   const [financialPage, setFinancialPage] = useState(1);
@@ -120,7 +102,7 @@ export function HistoryView({ denomination }: { denomination: IrrDenomination })
               className="tap-target rounded-[var(--radius-field)] border border-input bg-surface px-3 py-1.5 text-sm"
             >
               <option value="">همه تراکنش‌ها</option>
-              {Object.entries(TYPE_LABELS).map(([value, label]) => (
+              {Object.entries(TRANSACTION_TYPE_LABELS).map(([value, label]) => (
                 <option key={value} value={value}>
                   {label}
                 </option>
@@ -153,8 +135,7 @@ export function HistoryView({ denomination }: { denomination: IrrDenomination })
                     </span>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-semibold">
-                        {TYPE_LABELS[item.type] ?? item.type}
-                        {item.boxName ? ` · ${item.boxName}` : ""}
+                        {formatTransactionDescription(item, { denomination })}
                       </p>
                       <CardMeta className="num">{formatJalaliDateTime(item.createdAt)}</CardMeta>
                       {item.note ? <CardMeta className="truncate">{item.note}</CardMeta> : null}
@@ -194,7 +175,7 @@ export function HistoryView({ denomination }: { denomination: IrrDenomination })
                 <li key={item.id}>
                   <Card className="p-3.5">
                     <p className="text-sm font-semibold">
-                      {ACTION_LABELS[item.action] ?? item.action}
+                      {formatAuditActionDescription(item.action, item.meta)}
                     </p>
                     <CardMeta className="num">{formatJalaliDateTime(item.createdAt)}</CardMeta>
                   </Card>

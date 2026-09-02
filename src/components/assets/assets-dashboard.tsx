@@ -139,12 +139,12 @@ export function AssetsDashboard({
 
       <InstallBanner />
 
-      <section aria-label="جعبه‌های دارایی" className="space-y-3">
+      <section aria-label="باکس‌های دارایی" className="space-y-3">
         <div className="flex items-center justify-between">
-          <h2 className="text-base font-bold">جعبه‌های دارایی</h2>
+          <h2 className="text-base font-bold">باکس‌های دارایی</h2>
           <Button size="sm" variant="soft" disabled={!online} onClick={() => setAddBoxOpen(true)}>
             <Plus className="size-4" aria-hidden />
-            افزودن جعبه
+            افزودن باکس
           </Button>
         </div>
 
@@ -166,7 +166,7 @@ export function AssetsDashboard({
               onClick={() => setAddBoxOpen(true)}
             >
               <Plus className="size-4 ms-1" aria-hidden />
-              افزودن جعبه جدید
+              افزودن باکس جدید
             </Button>
           </Card>
         ) : (

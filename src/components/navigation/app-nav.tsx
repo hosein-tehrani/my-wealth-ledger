@@ -88,7 +88,12 @@ export function AppNav({
         aria-label="ناوبری اصلی"
         className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-border/70 glass lg:hidden"
       >
-        <ul className="mx-auto grid max-w-md grid-cols-4 px-2 pt-1.5">
+        <ul
+          className={cn(
+            "mx-auto grid max-w-md px-2 pt-1.5",
+            role === "ADMIN" ? "grid-cols-5" : "grid-cols-4",
+          )}
+        >
           {items.map((item) => {
             const Icon = item.icon;
             const active = isActive(item.href);
@@ -108,17 +113,15 @@ export function AppNav({
               </li>
             );
           })}
-          {items.length === 3 ? (
-            <li>
-              <button
-                onClick={signOut}
-                className="tap-target flex w-full flex-col items-center gap-1 px-1 py-1.5 text-[0.65rem] font-medium text-muted-foreground"
-              >
-                <LogOut className="size-5" aria-hidden />
-                خروج
-              </button>
-            </li>
-          ) : null}
+          <li>
+            <button
+              onClick={signOut}
+              className="tap-target flex w-full flex-col items-center gap-1 px-1 py-1.5 text-[0.65rem] font-medium text-muted-foreground"
+            >
+              <LogOut className="size-5" aria-hidden />
+              خروج
+            </button>
+          </li>
         </ul>
       </nav>
     </>

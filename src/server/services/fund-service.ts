@@ -1,4 +1,5 @@
 import { available, exceedsPrecision, isZero, normalizeForAsset, q, ZERO } from "@/lib/quantity";
+import { Prisma } from "@prisma/client";
 import { assetTypeOf, IRR_CODE, SEED_ASSETS } from "@/lib/assets";
 import { formatQuantity } from "@/lib/formatting/number";
 import { precisionOf } from "@/lib/assets";
@@ -64,7 +65,7 @@ export const FundService = {
   },
 
   /** Fund detail read model. Every member sees the full ownership breakdown. */
-  async detail(userId: string, fundId: string) {
+  async detail(userId: string, fundId: string, displayAssetCode = IRR_CODE) {
     const fund = await requireMembership(userId, fundId);
 
     const boxes = fund.boxes.map((box) => {
@@ -91,6 +92,7 @@ export const FundService = {
 
     const activity = await FundRepository.fundTransactions(fundId, 40);
     const target = await targetProgress(fund, boxes);
+    const valuation = await currentFundValue(boxes, displayAssetCode);
 
     return {
       id: fund.id,
@@ -105,6 +107,7 @@ export const FundService = {
       cancelledAt: fund.cancelledAt?.toISOString() ?? null,
       completedAt: fund.completedAt?.toISOString() ?? null,
       target,
+      valuation,
       members: fund.members.map((member) => ({
         userId: member.userId,
         displayName: displayName(member.user),
@@ -180,12 +183,19 @@ export const FundService = {
       throw errors.validation("این دارایی در حال حاضر پشتیبانی نمی‌شود.");
     }
     const duplicate = await FundRepository.findBoxByAsset(fundId, input.assetCode);
-    if (duplicate) throw errors.conflict("این صندوق قبلاً جعبه‌ای برای این دارایی دارد.");
+    if (duplicate) throw errors.conflict("این صندوق قبلاً باکسی برای این دارایی دارد.");
 
-    const box = await transaction((tx) =>
-      createBox(fundId, input.assetCode, input.name, input.color, tx),
-    );
-    return { id: box.id };
+    try {
+      const box = await transaction((tx) =>
+        createBox(fundId, input.assetCode, input.name, input.color, tx),
+      );
+      return { id: box.id };
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        throw errors.conflict("این صندوق قبلاً باکسی برای این دارایی دارد.");
+      }
+      throw error;
+    }
   },
 
   async addMember(userId: string, fundId: string, identifier: string) {
@@ -225,17 +235,22 @@ export const FundService = {
       const member = await FundRepository.findActiveMember(fundId, userId, tx);
       if (!member) throw errors.forbidden();
 
-      // Rule 13: contributing an asset the fund has no box for creates the box.
-      const fundBox = target.fundBoxId
+      const requestedFundBox = target.fundBoxId
         ? await FundRepository.findBox(target.fundBoxId, tx)
-        : await resolveOrCreateBox(fundId, target.assetCode!, tx);
-      if (!fundBox || fundBox.fundId !== fundId) throw errors.notFound("جعبه صندوق پیدا نشد.");
-      const fundBoxId = fundBox.id;
+        : null;
+      if (target.fundBoxId && requestedFundBox?.fundId !== fundId) {
+        throw errors.notFound("باکس صندوق پیدا نشد.");
+      }
+      const requestedAssetCode = requestedFundBox?.assetCode ?? target.assetCode;
+      if (!requestedAssetCode) throw errors.notFound("باکس صندوق پیدا نشد.");
 
-      const amount = assertFundAmount(rawAmount, fundBox.assetCode);
-      const personalBox = await PersonalBoxRepository.findByAsset(userId, fundBox.assetCode, tx);
+      // The personal box is checked before creating a missing fund box. The
+      // whole operation is still one DB transaction, but this also lets the new
+      // fund box inherit the exact personal-box colour.
+      const amount = assertFundAmount(rawAmount, requestedAssetCode);
+      const personalBox = await PersonalBoxRepository.findByAsset(userId, requestedAssetCode, tx);
       if (!personalBox) {
-        throw errors.validation("برای این دارایی جعبه شخصی نداری. اول جعبه را بساز.");
+        throw errors.validation("این باکس در دارایی‌های شما تعریف نشده است.");
       }
       const usable = available(
         personalBox.totalOwned as unknown as string,
@@ -243,9 +258,16 @@ export const FundService = {
       );
       if (amount.gt(usable)) {
         throw errors.insufficient(
-          `موجودی قابل استفاده کافی نیست. حداکثر ${formatQuantity(usable, fundBox.assetCode, { withUnit: true })} می‌توانی به صندوق منتقل کنی.`,
+          `موجودی قابل استفاده کافی نیست. حداکثر ${formatQuantity(usable, requestedAssetCode, { withUnit: true })} می‌توانی به صندوق منتقل کنی.`,
         );
       }
+
+      // Rule 13: create the missing fund box atomically with the transfer.
+      const fundBox = target.fundBoxId
+        ? requestedFundBox
+        : await resolveOrCreateBox(fundId, requestedAssetCode, personalBox.color, tx);
+      if (!fundBox || fundBox.fundId !== fundId) throw errors.notFound("باکس صندوق پیدا نشد.");
+      const fundBoxId = fundBox.id;
 
       const ok = await PersonalBoxRepository.applyDelta(personalBox.id, q(0), amount, tx);
       if (!ok) throw errors.insufficient();
@@ -291,12 +313,12 @@ export const FundService = {
       if (!member) throw errors.forbidden();
 
       const fundBox = await FundRepository.findBox(fundBoxId, tx);
-      if (!fundBox || fundBox.fundId !== fundId) throw errors.notFound("جعبه صندوق پیدا نشد.");
+      if (!fundBox || fundBox.fundId !== fundId) throw errors.notFound("باکس صندوق پیدا نشد.");
 
       const amount = assertFundAmount(rawAmount, fundBox.assetCode);
       const allocation = await FundRepository.findAllocation(fundBoxId, userId, tx);
       if (!allocation || q(allocation.amount).lt(amount)) {
-        throw errors.insufficient("سهم تو در این جعبه صندوق کمتر از این مقدار است.");
+        throw errors.insufficient("سهم تو در این باکس صندوق کمتر از این مقدار است.");
       }
 
       const ok = await FundRepository.applyAllocationDelta(fundBoxId, userId, amount.neg(), tx);
@@ -441,7 +463,7 @@ async function targetProgress(
       ? rial.toString()
       : (await ValuationService.fromRial(rial, targetAssetCode)).convertedValue;
 
-  if (converted === null) {
+  if (converted === null || unavailable) {
     return { targetAmount, targetAssetCode, currentValue: null, percent: null, unavailable: true };
   }
   const percent = q(targetAmount).lte(0)
@@ -457,14 +479,40 @@ async function targetProgress(
 }
 
 /** Returns the fund box for an asset, creating it when absent (rule 13). */
-export async function resolveOrCreateBox(fundId: string, assetCode: string, tx: Tx) {
+export async function resolveOrCreateBox(
+  fundId: string,
+  assetCode: string,
+  inheritedColor: string | undefined,
+  tx: Tx,
+) {
   const existing = await FundRepository.findBoxByAsset(fundId, assetCode, tx);
   if (existing) return existing;
   const catalogEntry = await AssetCatalogRepository.find(assetCode, tx);
   if (!catalogEntry || !catalogEntry.enabled) {
     throw errors.validation("این دارایی در حال حاضر پشتیبانی نمی‌شود.");
   }
-  return createBox(fundId, assetCode, undefined, undefined, tx);
+  return createBox(fundId, assetCode, undefined, inheritedColor, tx);
+}
+
+async function currentFundValue(
+  boxes: { assetCode: string; total: string }[],
+  displayAssetCode: string,
+) {
+  const catalogEntry = await AssetCatalogRepository.find(displayAssetCode);
+  if (!catalogEntry || !catalogEntry.enabled) {
+    throw errors.validation("واحد نمایش ارزش صندوق پشتیبانی نمی‌شود.");
+  }
+  const nonEmpty = boxes.filter((box) => q(box.total).gt(0));
+  const result = await ValuationService.valuePortfolio(
+    nonEmpty.map((box) => ({ assetCode: box.assetCode, total: box.total, allocated: "0" })),
+    displayAssetCode,
+  );
+  return {
+    assetCode: displayAssetCode,
+    currentValue: result.valuationStatus === "UNAVAILABLE" ? null : result.totalDisplay,
+    status: result.valuationStatus,
+    priceTime: result.oldestPriceTime,
+  };
 }
 
 async function createBox(

@@ -9,6 +9,8 @@ import { Field } from "@/components/ui/field";
 import { Sheet } from "@/components/ui/sheet";
 import { api, FundboxApiError } from "@/lib/api-client";
 import { formatQuantity, type IrrDenomination } from "@/lib/formatting/number";
+import { cleanNumericValue, formatNumericInput } from "@/lib/formatting/number-input";
+import { exceedsPrecision, q, rialToToman, tomanToRial, ZERO } from "@/lib/quantity";
 import type { FundDetail } from "./fund-detail";
 
 interface PreviewMember {
@@ -58,10 +60,24 @@ export function CompletionSheet({
   const [manual, setManual] = useState<Record<string, Record<string, string>>>({});
   const [note, setNote] = useState("");
 
+  const toCanonical = (value: string, assetCode: string) => {
+    const clean = cleanNumericValue(value) || "0";
+    return assetCode === "IRR" && denomination === "TOMAN"
+      ? tomanToRial(clean).toString()
+      : clean;
+  };
+  const toInputUnit = (value: string, assetCode: string) =>
+    assetCode === "IRR" && denomination === "TOMAN"
+      ? rialToToman(value).toString()
+      : value;
+
   const query = useMemo(
     () =>
       Object.entries(consumed)
-        .map(([id, value]) => `consumed[${encodeURIComponent(id)}]=${encodeURIComponent(value || "0")}`)
+        .map(([id, value]) => {
+          const assetCode = fund.boxes.find((box) => box.id === id)?.assetCode ?? "IRR";
+          return `consumed[${encodeURIComponent(id)}]=${encodeURIComponent(toCanonical(value, assetCode))}`;
+        })
         .join("&"),
     [consumed],
   );
@@ -80,13 +96,17 @@ export function CompletionSheet({
           const mode = modes[box.fundBoxId] ?? "PROPORTIONAL";
           return {
             fundBoxId: box.fundBoxId,
-            consumed: consumed[box.fundBoxId] || "0",
+            consumed: toCanonical(consumed[box.fundBoxId] || "0", box.assetCode),
             distribution: mode,
             ...(mode === "MANUAL"
               ? {
                   shares: box.members.map((member) => ({
                     userId: member.userId,
-                    amount: manual[box.fundBoxId]?.[member.userId] ?? member.returned,
+                    amount: toCanonical(
+                      manual[box.fundBoxId]?.[member.userId] ??
+                        toInputUnit(member.returned, box.assetCode),
+                      box.assetCode,
+                    ),
                   })),
                 }
               : {}),
@@ -94,7 +114,7 @@ export function CompletionSheet({
         }),
       }),
     onSuccess: () => {
-      toast.success("صندوق تکمیل شد و باقی‌مانده به جعبه‌های شخصی اعضا برگشت.");
+      toast.success("صندوق تکمیل شد و باقی‌مانده به باکس‌های شخصی اعضا برگشت.");
       onDone();
       onClose();
     },
@@ -105,23 +125,44 @@ export function CompletionSheet({
   function manualSum(box: PreviewBox) {
     return box.members.reduce(
       (acc, member) =>
-        acc + Number((manual[box.fundBoxId]?.[member.userId] ?? member.returned) || "0"),
-      0,
+        acc.plus(
+          q(
+            toCanonical(
+              manual[box.fundBoxId]?.[member.userId] ??
+                toInputUnit(member.returned, box.assetCode),
+              box.assetCode,
+            ),
+          ),
+        ),
+      ZERO,
     );
   }
 
   const manualInvalid = (preview.data?.boxes ?? []).some(
     (box) =>
       (modes[box.fundBoxId] ?? "PROPORTIONAL") === "MANUAL" &&
-      Math.abs(manualSum(box) - Number(box.remainder)) > 1e-9,
+      !manualSum(box).eq(q(box.remainder)),
   );
+  const consumedError = (box: PreviewBox) => {
+    const value = q(toCanonical(consumed[box.fundBoxId] ?? "0", box.assetCode));
+    if (value.gt(q(box.total))) return "مقدار مصرف‌شده نمی‌تواند بیشتر از موجودی باکس باشد.";
+    if (exceedsPrecision(value, box.assetCode)) {
+      return box.assetCode.startsWith("GOLD")
+        ? "برای طلا حداکثر ۴ رقم اعشار مجاز است."
+        : box.assetCode === "IRR"
+          ? "برای تومان/ریال مقدار اعشاری مجاز نیست."
+          : "برای ارز حداکثر ۲ رقم اعشار مجاز است.";
+    }
+    return null;
+  };
+  const consumedInvalid = (preview.data?.boxes ?? []).some((box) => consumedError(box) !== null);
 
   return (
     <Sheet
       open
       onOpenChange={(open) => !open && onClose()}
       title={`اتمام صندوق ${fund.name}`}
-      description="مقدار مصرف‌شده هر جعبه را مشخص کن. باقی‌مانده به جعبه‌های شخصی اعضا برمی‌گردد. این کار قطعی است."
+      description="مقدار مصرف‌شده هر باکس را مشخص کن. باقی‌مانده به باکس‌های شخصی اعضا برمی‌گردد. این کار قطعی است."
       className="sm:w-[36rem]"
       footer={
         <div className="flex gap-2">
@@ -132,7 +173,7 @@ export function CompletionSheet({
             variant="danger"
             className="flex-1"
             loading={complete.isPending}
-            disabled={manualInvalid || preview.isLoading}
+            disabled={manualInvalid || consumedInvalid || preview.isLoading || preview.isError}
             onClick={() => complete.mutate()}
           >
             تکمیل قطعی صندوق
@@ -141,7 +182,14 @@ export function CompletionSheet({
       }
     >
       <div className="space-y-4">
-        {preview.isLoading || !preview.data ? (
+        {preview.isError ? (
+          <Card className="space-y-3 text-center">
+            <p className="text-sm font-semibold">پیش‌نمایش تکمیل صندوق بارگیری نشد.</p>
+            <Button size="sm" variant="soft" onClick={() => void preview.refetch()}>
+              تلاش دوباره
+            </Button>
+          </Card>
+        ) : preview.isLoading || !preview.data ? (
           <Skeleton className="h-48 rounded-[var(--radius-card)]" />
         ) : (
           preview.data.boxes.map((box) => {
@@ -159,17 +207,25 @@ export function CompletionSheet({
                 <Field
                   label="مقدار مصرف‌شده"
                   inputMode="decimal"
+                  dir="ltr"
                   value={consumed[box.fundBoxId] ?? "0"}
                   onChange={(event) =>
-                    setConsumed((current) => ({ ...current, [box.fundBoxId]: event.target.value }))
+                    setConsumed((current) => ({
+                      ...current,
+                      [box.fundBoxId]: formatNumericInput(event.target.value),
+                    }))
                   }
+                  error={consumedError(box)}
                   hint={`باقی‌مانده: ${formatQuantity(box.remainder, box.assetCode, unit)}`}
                   suffix={
                     <Button
                       size="sm"
                       variant="ghost"
                       onClick={() =>
-                        setConsumed((current) => ({ ...current, [box.fundBoxId]: box.total }))
+                        setConsumed((current) => ({
+                          ...current,
+                          [box.fundBoxId]: formatNumericInput(toInputUnit(box.total, box.assetCode)),
+                        }))
                       }
                     >
                       همه
@@ -214,13 +270,17 @@ export function CompletionSheet({
                         <input
                           aria-label={`مقدار بازگشتی ${member.displayName}`}
                           inputMode="decimal"
-                          value={manual[box.fundBoxId]?.[member.userId] ?? member.returned}
+                          dir="ltr"
+                          value={
+                            manual[box.fundBoxId]?.[member.userId] ??
+                            formatNumericInput(toInputUnit(member.returned, box.assetCode))
+                          }
                           onChange={(event) =>
                             setManual((current) => ({
                               ...current,
                               [box.fundBoxId]: {
                                 ...(current[box.fundBoxId] ?? {}),
-                                [member.userId]: event.target.value,
+                                [member.userId]: formatNumericInput(event.target.value),
                               },
                             }))
                           }
@@ -234,7 +294,7 @@ export function CompletionSheet({
                 {mode === "MANUAL" ? (
                   <CardMeta
                     className={
-                      Math.abs(manualSum(box) - Number(box.remainder)) > 1e-9
+                      !manualSum(box).eq(q(box.remainder))
                         ? "font-semibold text-danger"
                         : "text-success"
                     }

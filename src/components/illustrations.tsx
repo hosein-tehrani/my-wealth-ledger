@@ -74,7 +74,7 @@ export function VaultIllustration({ className }: { className?: string }) {
 
 export function EmptyBoxIllustration({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 120 100" className={className} role="img" aria-label="جعبه خالی">
+    <svg viewBox="0 0 120 100" className={className} role="img" aria-label="باکس خالی">
       <defs>
         <linearGradient id="fb-empty-lid" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor="var(--color-accent)" stopOpacity="0.55" />

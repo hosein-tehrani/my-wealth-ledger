@@ -8,7 +8,7 @@ const optionalQuantity = z
   .string()
   .trim()
   .optional()
-  .transform((value) => (value ? value.replace(/,/g, "").replace(/٫/g, ".") : ""))
+  .transform((value) => (value ? value.replace(/[,٬]/g, "").replace(/٫/g, ".") : ""))
   .refine((value) => value === "" || /^\d+(\.\d+)?$/.test(value), "مبلغ هدف باید عددی باشد.")
   .refine((value) => value === "" || Number(value) > 0, "مبلغ هدف باید بزرگ‌تر از صفر باشد.");
 
@@ -41,7 +41,7 @@ export const fundAmountSchema = z
     amount: quantityString,
     note: z.string().trim().max(200).optional(),
   })
-  .refine((value) => Boolean(value.fundBoxId || value.assetCode), "جعبه مقصد مشخص نیست.");
+  .refine((value) => Boolean(value.fundBoxId || value.assetCode), "باکس مقصد مشخص نیست.");
 
 
 export const cancelFundSchema = z.object({
@@ -53,7 +53,7 @@ const consumedString = z
   .string()
   .trim()
   .default("0")
-  .transform((value) => value.replace(/,/g, "").replace(/٫/g, "."))
+  .transform((value) => value.replace(/[,٬]/g, "").replace(/٫/g, "."))
   .refine((value) => /^\d+(\.\d+)?$/.test(value), "مقدار مصرف‌شده باید عددی و بزرگ‌تر یا مساوی صفر باشد.");
 
 export const completeFundSchema = z.object({
@@ -69,7 +69,7 @@ export const completeFundSchema = z.object({
           .optional(),
       }),
     )
-    .min(1, "برای اتمام صندوق، وضعیت هر جعبه را مشخص کن."),
+    .min(1, "برای اتمام صندوق، وضعیت هر باکس را مشخص کن."),
 });
 
 export const completionPreviewSchema = z.object({

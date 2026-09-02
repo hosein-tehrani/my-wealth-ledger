@@ -11,6 +11,20 @@ export interface TransactionInfo {
   note?: string | null;
 }
 
+export const TRANSACTION_TYPE_LABELS: Record<string, string> = {
+  DEPOSIT: "واریز",
+  WITHDRAWAL: "برداشت",
+  FUND_CONTRIBUTION: "افزودن به صندوق",
+  FUND_WITHDRAWAL: "برداشت از صندوق",
+  FUND_CONSUMPTION: "مصرف در صندوق",
+  FUND_REDISTRIBUTION: "بازتوزیع سهم",
+  FUND_RETURN_FUND_CANCELLED: "بازگشت پس از لغو صندوق",
+  FUND_RETURN_FUND_COMPLETED: "بازگشت پس از تکمیل صندوق",
+  FUND_RETURN_MEMBER_LEFT: "بازگشت پس از خروج عضو",
+  FUND_RETURN_MEMBER_REMOVED: "بازگشت پس از حذف عضو",
+  FUND_RETURN_FUND_CLOSED: "بازگشت از صندوق",
+};
+
 export function formatTransactionDescription(
   tx: TransactionInfo,
   opts: { denomination?: IrrDenomination } = {},
@@ -26,32 +40,29 @@ export function formatTransactionDescription(
 
   switch (tx.type) {
     case "DEPOSIT":
-      return `واریز ${formattedAmount} به ${box}`;
+      return `${actor} مبلغ ${formattedAmount} به ${box} واریز کرد.`;
     case "WITHDRAWAL":
-      return `برداشت ${formattedAmount} از ${box}`;
+      return `${actor} مبلغ ${formattedAmount} از ${box} برداشت کرد.`;
     case "FUND_CONTRIBUTION":
-      return `${actor} به ${fund} مقدار ${formattedAmount} اضافه کرد.`;
+      return `${actor} مقدار ${formattedAmount} از ${box} به ${fund} اضافه کرد.`;
     case "FUND_WITHDRAWAL":
-      return `${actor} از ${fund} مقدار ${formattedAmount} برداشت کرد.`;
+      return `${actor} مقدار ${formattedAmount} از ${fund} برداشت و به ${box} منتقل کرد.`;
     case "FUND_CONSUMPTION":
-      return `مقدار ${formattedAmount} از سهم ${actor} در ${fund} مصرف شد.`;
+      return `${formattedAmount} از سهم ${actor} در ${fund} مصرف شد.`;
     case "FUND_REDISTRIBUTION":
-      return `تنظیم و بازتوزیع سهم به مقدار ${formattedAmount} در ${fund}`;
+      return `${formattedAmount} از سهم ${actor} در ${fund} بازتوزیع شد.`;
     case "FUND_RETURN_FUND_CANCELLED":
-      return `بازگشت ${formattedAmount} از ${fund} به ${box} (لغو صندوق)`;
+      return `${formattedAmount} پس از لغو ${fund} به ${box} بازگردانده شد.`;
     case "FUND_RETURN_FUND_COMPLETED":
-      return `بازگشت ${formattedAmount} از ${fund} به ${box} (تکمیل صندوق)`;
+      return `${formattedAmount} پس از تکمیل ${fund} به ${box} بازگردانده شد.`;
     case "FUND_RETURN_MEMBER_LEFT":
-      return `بازگشت ${formattedAmount} از ${fund} به ${box} (خروج از صندوق)`;
+      return `${formattedAmount} پس از خروج از ${fund} به ${box} بازگردانده شد.`;
     case "FUND_RETURN_MEMBER_REMOVED":
-      return `بازگشت ${formattedAmount} از ${fund} به ${box} (حذف از صندوق)`;
+      return `${formattedAmount} پس از حذف عضو از ${fund} به ${box} بازگردانده شد.`;
     case "FUND_RETURN_FUND_CLOSED":
-      return `بازگشت ${formattedAmount} از ${fund} به ${box}`;
+      return `${formattedAmount} از ${fund} به ${box} بازگردانده شد.`;
     default:
-      if (tx.direction === "IN") {
-        return `افزایش ${formattedAmount} در ${box}${tx.note ? ` (${tx.note})` : ""}`;
-      }
-      return `کاهش ${formattedAmount} از ${box}${tx.note ? ` (${tx.note})` : ""}`;
+      return `یک تراکنش مالی به مقدار ${formattedAmount} در ${box} ثبت شد.`;
   }
 }
 
@@ -63,11 +74,21 @@ export function formatAuditActionDescription(
     case "BOX_CREATED":
       return meta?.name ? `ایجاد باکس «${meta.name}»` : "ایجاد باکس جدید";
     case "BOX_RENAMED":
-      return meta?.newName ? `تغییر نام باکس به «${meta.newName}»` : "تغییر نام باکس";
+      return meta?.to ? `تغییر نام باکس به «${meta.to}»` : "تغییر نام باکس";
     case "BOX_COLOR_CHANGED":
       return "تغییر رنگ باکس";
     case "BOX_DELETED":
       return "حذف باکس";
+    case "BOXES_REORDERED":
+      return "مرتب‌سازی باکس‌ها";
+    case "PROFILE_UPDATED":
+      return "به‌روزرسانی پروفایل";
+    case "PASSWORD_CHANGED":
+      return "تغییر رمز عبور";
+    case "ADMIN_USER_CREATED":
+      return meta?.username ? `ایجاد حساب کاربری «${meta.username}»` : "ایجاد حساب کاربری";
+    case "ADMIN_USER_UPDATED":
+      return meta?.username ? `ویرایش حساب کاربری «${meta.username}»` : "ویرایش حساب کاربری";
     case "FUND_CREATED":
       return meta?.name ? `ایجاد صندوق «${meta.name}»` : "ایجاد صندوق جدید";
     case "MEMBER_ADDED":
@@ -77,6 +98,6 @@ export function formatAuditActionDescription(
     case "FUND_COMPLETED":
       return "تکمیل صندوق";
     default:
-      return action;
+      return "یک فعالیت جدید ثبت شد.";
   }
 }

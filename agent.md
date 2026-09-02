@@ -139,5 +139,8 @@ including the `UNAVAILABLE` path. Any change to a financial rule needs a test.
   Persian digits accepted, clean decimal strings sent to the API.
 * Client-side availability checks (available balance, own share, "all" button) are
   UX only — the services re-validate every invariant.
-* Only 18K gold exists; keep 24K out of catalogs and selectors.
+* The sole gold instrument is 18K gold per gram.
 * Do not touch font wiring — typography is settled.
+* Admin user creation/update is transactional. Never allow the final active
+  administrator to be disabled or demoted; password resets and disabling revoke
+  every active session for that account.

@@ -8,7 +8,7 @@ React UI  →  /api route handlers  →  services  →  repositories  →  Prism
   call one service, return `{ ok, data }`. No business logic.
 - **Services** (`src/server/services`): all business rules. `AuthService`,
   `UserService`, `AssetBoxService`, `TransactionService`, `PriceService`,
-  `ValuationService`, `PortfolioService`.
+  `ValuationService`, `PortfolioService`, `FundService`, and `FundLifecycleService`.
 - **Repositories** (`src/server/repositories`): the only Prisma callers.
 - **Providers** (`src/server/providers`): `PriceProvider` interface plus the Servix
   and mock adapters. Only adapters know provider specifics.

@@ -34,12 +34,15 @@ export function AddBoxSheet({
   const [selectedAssetCode, setSelectedAssetCode] = useState<string>("");
   const [name, setName] = useState<string>("");
   const [color, setColor] = useState<string>(COLOR_PALETTE[0]);
+  const [search, setSearch] = useState("");
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (open) {
+      setError(null);
+      setSearch("");
       setLoadingCatalog(true);
       api
         .get<CatalogItem[]>("/assets/catalog")
@@ -61,7 +64,16 @@ export function AddBoxSheet({
     }
   }, [open, existingAssetCodes]);
 
-  const availableCatalog = catalog.filter((item) => !existingAssetCodes.includes(item.assetCode));
+  const availableCatalog = catalog.filter(
+    (item) =>
+      !existingAssetCodes.includes(item.assetCode) &&
+      `${item.labelFa} ${item.labelEn} ${item.assetCode}`
+        .toLocaleLowerCase("fa")
+        .includes(search.trim().toLocaleLowerCase("fa")),
+  );
+  const totalAvailable = catalog.filter(
+    (item) => !existingAssetCodes.includes(item.assetCode),
+  ).length;
 
   function handleSelectAsset(code: string) {
     setSelectedAssetCode(code);
@@ -109,7 +121,7 @@ export function AddBoxSheet({
             className="flex-1"
             loading={submitting}
             onClick={submit}
-            disabled={availableCatalog.length === 0 || !selectedAssetCode}
+            disabled={totalAvailable === 0 || !selectedAssetCode}
           >
             ساخت باکس
           </Button>
@@ -120,7 +132,7 @@ export function AddBoxSheet({
         <div className="py-8 text-center text-xs text-muted-foreground">
           در حال دریافت اطلاعات...
         </div>
-      ) : availableCatalog.length === 0 ? (
+      ) : totalAvailable === 0 ? (
         <div className="py-8 text-center">
           <p className="text-xs font-semibold text-foreground">
             شما برای تمام دارایی‌های پشتیبانی‌شده باکس ساخته‌اید.
@@ -131,10 +143,20 @@ export function AddBoxSheet({
         </div>
       ) : (
         <div className="space-y-4">
+          <Field
+            label="جست‌وجوی دارایی"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="مثلاً یورو یا EUR"
+          />
           <div>
             <label className="block text-sm font-medium text-foreground mb-1.5">نوع دارایی</label>
             <div className="grid grid-cols-2 gap-2">
-              {availableCatalog.map((item) => (
+              {availableCatalog.length === 0 ? (
+                <p className="col-span-2 py-6 text-center text-xs text-muted-foreground">
+                  دارایی‌ای با این عبارت پیدا نشد.
+                </p>
+              ) : availableCatalog.map((item) => (
                 <button
                   type="button"
                   key={item.assetCode}

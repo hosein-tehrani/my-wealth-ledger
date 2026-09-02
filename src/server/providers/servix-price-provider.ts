@@ -22,7 +22,13 @@ interface ServixAsset {
   labelEn?: string;
   labelFa?: string;
   value?: number | string;
+  quoteUnit?: string;
   businessTime?: string;
+}
+
+interface ServixErrorPayload {
+  code?: unknown;
+  error?: { code?: unknown } | unknown;
 }
 
 const PROVIDER_NAME = "servix";
@@ -53,33 +59,89 @@ export class ServixPriceProvider implements PriceProvider {
     if (!this.apiKey) {
       throw new PriceProviderError("Price provider credentials are not configured");
     }
-    let response: Response;
+
+    for (let attempt = 0; attempt <= config.servix.maxRetries; attempt += 1) {
+      let response: Response;
+      try {
+        response = await fetch(`${this.baseUrl}${path}`, {
+          method: "GET",
+          headers: { "X-API-Key": this.apiKey, Accept: "application/json" },
+          // Fundbox owns caching in SQLite; never rely on fetch caching.
+          cache: "no-store",
+          signal: AbortSignal.timeout(config.servix.timeoutMs),
+        });
+      } catch (cause) {
+        if (attempt < config.servix.maxRetries) {
+          await this.retryDelay(attempt);
+          continue;
+        }
+        throw new PriceProviderError("Price provider is unreachable", cause, {
+          code: "NETWORK_ERROR",
+          retryable: true,
+        });
+      }
+
+      if (!response.ok) {
+        const code = await this.readErrorCode(response);
+        const retryable = response.status === 408 || response.status >= 500;
+        if (retryable && attempt < config.servix.maxRetries) {
+          await this.retryDelay(attempt);
+          continue;
+        }
+        throw new PriceProviderError(this.errorMessage(response.status, code), undefined, {
+          status: response.status,
+          code,
+          retryable,
+        });
+      }
+
+      try {
+        return (await response.json()) as T;
+      } catch (cause) {
+        throw new PriceProviderError("Price provider returned malformed data", cause, {
+          status: response.status,
+          code: "MALFORMED_RESPONSE",
+          retryable: false,
+        });
+      }
+    }
+
+    // The loop always returns or throws. This keeps TypeScript exhaustive.
+    throw new PriceProviderError("Price provider request failed");
+  }
+
+  private retryDelay(attempt: number): Promise<void> {
+    return new Promise((resolve) => setTimeout(resolve, 250 * 2 ** attempt));
+  }
+
+  private async readErrorCode(response: Response): Promise<string | undefined> {
     try {
-      response = await fetch(`${this.baseUrl}${path}`, {
-        method: "GET",
-        headers: { "X-API-Key": this.apiKey, Accept: "application/json" },
-        // Fundbox owns caching in SQLite; never rely on fetch caching.
-        cache: "no-store",
-        signal: AbortSignal.timeout(10_000),
-      });
-    } catch (cause) {
-      throw new PriceProviderError("Price provider is unreachable", cause);
+      const payload = (await response.json()) as ServixErrorPayload;
+      const nested =
+        payload.error && typeof payload.error === "object"
+          ? (payload.error as { code?: unknown }).code
+          : undefined;
+      const raw = nested ?? payload.code;
+      return typeof raw === "string" && /^[A-Z0-9_]+$/.test(raw) ? raw : undefined;
+    } catch {
+      return undefined;
     }
-    if (!response.ok) {
-      // Status only. Never echo provider bodies (may contain key hints).
-      throw new PriceProviderError(`Price provider responded with ${response.status}`);
+  }
+
+  private errorMessage(status: number, code?: string): string {
+    if (code === "EMAIL_VERIFICATION_REQUIRED") {
+      return "Servix account email verification is required";
     }
-    try {
-      return (await response.json()) as T;
-    } catch (cause) {
-      throw new PriceProviderError("Price provider returned malformed data", cause);
-    }
+    if (status === 401) return "Servix API key is invalid or missing";
+    if (status === 429) return "Servix request quota has been exceeded";
+    return `Price provider responded with ${status}`;
   }
 
   private toQuote(raw: ServixAsset, fallbackDomainCode?: string): PriceQuote | null {
     const providerCode = raw.code ?? raw.slug ?? null;
     const rawValue = raw.value;
     if (!providerCode || rawValue === undefined || rawValue === null) return null;
+    if (raw.quoteUnit && raw.quoteUnit.toUpperCase() !== "RLS") return null;
 
     const value = String(rawValue).trim();
     if (!/^\d+(\.\d+)?$/.test(value) || Number(value) <= 0) return null;
@@ -121,7 +183,13 @@ export class ServixPriceProvider implements PriceProvider {
   }
 
   async getLatestPrices(assetCodes?: string[]): Promise<PriceQuote[]> {
-    const payload = await this.request<unknown>("/assets");
+    const requested = assetCodes ? [...new Set(assetCodes.map((code) => code.toUpperCase()))] : [];
+    const providerCodes = requested.map((code) => this.providerCodeFor(code));
+    const query =
+      providerCodes.length > 0
+        ? `?codes=${providerCodes.map((code) => encodeURIComponent(code)).join(",")}`
+        : "";
+    const payload = await this.request<unknown>(`/assets${query}`);
     const wanted = assetCodes ? new Set(assetCodes.map((c) => c.toUpperCase())) : null;
 
     return this.unwrap(payload)

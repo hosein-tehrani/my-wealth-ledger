@@ -62,6 +62,5 @@ disabled form. The backend re-validates everything and stays the source of truth
 
 ## Assets
 
-Only 18K gold (per gram) is tracked; 24K gold was removed from the catalog and
-from every selector. One box per asset unit per user: the "add box" sheet only
+Only 18K gold (per gram) is tracked. One box per asset unit per user: the "add box" sheet only
 offers assets the user does not already own a box for.

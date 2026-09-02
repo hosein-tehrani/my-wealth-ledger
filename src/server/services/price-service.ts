@@ -3,6 +3,7 @@ import { IRR_CODE } from "@/lib/assets";
 import { PriceSnapshotRepository } from "../repositories/price-snapshot-repository";
 import { AssetCatalogRepository } from "../repositories/asset-catalog-repository";
 import type { PriceProvider, PriceStatus, PriceQuote } from "../providers/price-provider";
+import { PriceProviderError } from "../providers/price-provider";
 import { MockPriceProvider } from "../providers/mock-price-provider";
 import { ServixPriceProvider } from "../providers/servix-price-provider";
 
@@ -159,32 +160,42 @@ export const PriceService = {
 };
 
 async function refreshMany(assetCodes: string[]): Promise<Map<string, PriceQuote>> {
-  const results = await Promise.all(assetCodes.map((code) => refreshOne(code)));
+  const uniqueCodes = [...new Set(assetCodes)];
+  const missing = uniqueCodes.filter((code) => !inflight.has(code));
+
+  if (missing.length > 0) {
+    const batch = refreshBatch(missing);
+    for (const code of missing) {
+      const task = batch
+        .then((quotes) => quotes.get(code) ?? null)
+        .finally(() => inflight.delete(code));
+      inflight.set(code, task);
+    }
+  }
+
+  const results = await Promise.all(uniqueCodes.map((code) => inflight.get(code)!));
   const map = new Map<string, PriceQuote>();
   results.forEach((quote, index) => {
-    if (quote) map.set(assetCodes[index]!, quote);
+    if (quote) map.set(uniqueCodes[index]!, quote);
   });
   return map;
 }
 
-function refreshOne(assetCode: string): Promise<PriceQuote | null> {
-  const existing = inflight.get(assetCode);
-  if (existing) return existing;
-
-  const task = (async () => {
-    try {
-      const quote = await getPriceProvider().getPrice(assetCode);
-      await PriceSnapshotRepository.save(quote);
-      return quote;
-    } catch (error) {
-      // Provider details are logged server-side only, never surfaced.
-      console.warn(`[fundbox] price refresh failed for ${assetCode}`);
-      return null;
-    } finally {
-      inflight.delete(assetCode);
-    }
-  })();
-
-  inflight.set(assetCode, task);
-  return task;
+async function refreshBatch(assetCodes: string[]): Promise<Map<string, PriceQuote>> {
+  try {
+    // Servix supports filtering multiple symbols in one request. This avoids
+    // consuming one request/quota unit per dashboard asset.
+    const quotes = await getPriceProvider().getLatestPrices(assetCodes);
+    if (quotes.length > 0) await PriceSnapshotRepository.saveMany(quotes);
+    return new Map(quotes.map((quote) => [quote.assetCode, quote]));
+  } catch (error) {
+    // Log only safe adapter metadata. Provider bodies and credentials never
+    // cross this boundary or reach the browser.
+    const detail =
+      error instanceof PriceProviderError
+        ? ` (${error.details?.code ?? error.details?.status ?? "PROVIDER_ERROR"})`
+        : "";
+    console.warn(`[fundbox] price refresh failed for ${assetCodes.join(",")}${detail}`);
+    return new Map();
+  }
 }

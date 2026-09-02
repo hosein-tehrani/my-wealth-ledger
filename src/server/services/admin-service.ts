@@ -1,4 +1,5 @@
-import { prisma } from "../db/prisma";
+import { Prisma } from "@prisma/client";
+import { prisma, transaction, type Tx } from "../db/prisma";
 import { errors } from "../errors";
 import { hashPassword } from "../auth/password";
 import { revokeAllSessions } from "../auth/session";
@@ -7,6 +8,7 @@ import { UserRepository } from "../repositories/user-repository";
 import { AssetBoxService } from "./asset-box-service";
 import { PortfolioService } from "./portfolio-service";
 import { logActivity } from "./asset-box-service";
+import { AdminUserRepository } from "../repositories/admin-user-repository";
 
 /**
  * AdminService — user administration (spec §100, §104).
@@ -27,27 +29,14 @@ export interface AdminUserRow {
   mustChangePassword: boolean;
   boxCount: number;
   fundCount: number;
+  activeSessionCount: number;
+  lastLoginAt: string | null;
   createdAt: string;
 }
 
 export const AdminService = {
   async listUsers(term?: string): Promise<AdminUserRow[]> {
-    const normalized = term?.trim().toLowerCase() ?? "";
-    const users = await prisma.user.findMany({
-      where: normalized
-        ? {
-            OR: [
-              { usernameNorm: { contains: normalized } },
-              { emailNorm: { contains: normalized } },
-              { phoneNorm: { contains: normalizePhone(normalized) } },
-              { firstName: { contains: term!.trim() } },
-              { lastName: { contains: term!.trim() } },
-            ],
-          }
-        : undefined,
-      orderBy: [{ role: "asc" }, { createdAt: "asc" }],
-      include: { _count: { select: { boxes: true, memberships: true } } },
-    });
+    const users = await AdminUserRepository.list(term);
 
     return users.map((user) => ({
       id: user.id,
@@ -61,6 +50,8 @@ export const AdminService = {
       mustChangePassword: user.mustChangePassword,
       boxCount: user._count.boxes,
       fundCount: user._count.memberships,
+      activeSessionCount: user._count.sessions,
+      lastLoginAt: user.loginAttempts[0]?.createdAt.toISOString() ?? null,
       createdAt: user.createdAt.toISOString(),
     }));
   },
@@ -80,22 +71,40 @@ export const AdminService = {
   ) {
     await assertIdentifiersFree(null, input);
 
-    const user = await UserRepository.create({
-      username: input.username,
-      passwordHash: await hashPassword(input.password),
-      email: input.email || null,
-      phone: input.phone || null,
-      firstName: input.firstName || null,
-      lastName: input.lastName || null,
-      role: input.role,
-      mustChangePassword: input.mustChangePassword,
-    });
+    const passwordHash = await hashPassword(input.password);
+    try {
+      return await transaction(async (tx) => {
+        const user = await UserRepository.create(
+          {
+            username: input.username,
+            passwordHash,
+            email: input.email || null,
+            phone: input.phone || null,
+            firstName: input.firstName || null,
+            lastName: input.lastName || null,
+            role: input.role,
+            mustChangePassword: input.mustChangePassword,
+          },
+          tx,
+        );
 
-    // A brand-new user gets exactly ONE box: Toman (spec §7).
-    await AssetBoxService.createDefaultBox(user.id);
-    await logActivity(actorId, "PROFILE_UPDATED", `کاربر ${user.username} ساخته شد.`);
-
-    return { id: user.id };
+        // A brand-new user gets exactly one Toman box in the same transaction.
+        await AssetBoxService.createDefaultBox(user.id, tx);
+        await logActivity(
+          actorId,
+          "ADMIN_USER_CREATED",
+          user.id,
+          { username: user.username },
+          tx,
+        );
+        return { id: user.id };
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        throw errors.conflict("نام کاربری، ایمیل یا شماره موبایل قبلاً ثبت شده است.");
+      }
+      throw error;
+    }
   },
 
   async updateUser(
@@ -112,16 +121,18 @@ export const AdminService = {
       password?: string;
     },
   ) {
-    const existing = await prisma.user.findUnique({ where: { id: userId } });
+    const existing = await AdminUserRepository.findBasic(userId);
     if (!existing) throw errors.notFound("این کاربر پیدا نشد.");
 
     await assertIdentifiersFree(userId, input);
 
     // Never let an admin lock the product out of every administrator.
-    if ((input.role === "USER" || input.status === "DISABLED") && existing.role === "ADMIN") {
-      const activeAdmins = await prisma.user.count({
-        where: { role: "ADMIN", status: "ACTIVE" },
-      });
+    if (
+      existing.role === "ADMIN" &&
+      existing.status === "ACTIVE" &&
+      (input.role === "USER" || input.status === "DISABLED")
+    ) {
+      const activeAdmins = await AdminUserRepository.countActiveAdmins();
       if (activeAdmins <= 1) {
         throw errors.conflict("حداقل یک مدیر فعال باید باقی بماند.");
       }
@@ -149,22 +160,35 @@ export const AdminService = {
       data.mustChangePassword = true;
     }
 
-    if (Object.keys(data).length > 0) {
-      await UserRepository.updateProfile(userId, data);
+    try {
+      return await transaction(async (tx) => {
+        if (Object.keys(data).length > 0) {
+          await UserRepository.updateProfile(userId, data, tx);
+        }
+        // A password reset or disable invalidates every session atomically.
+        if (input.password || input.status === "DISABLED") {
+          await revokeAllSessions(userId, tx);
+        }
+        await logActivity(
+          actorId,
+          "ADMIN_USER_UPDATED",
+          userId,
+          { username: existing.username },
+          tx,
+        );
+        return { id: userId };
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        throw errors.conflict("نام کاربری، ایمیل یا شماره موبایل قبلاً ثبت شده است.");
+      }
+      throw error;
     }
-
-    // A password reset or a disable must invalidate every existing session.
-    if (input.password || input.status === "DISABLED") {
-      await revokeAllSessions(userId);
-    }
-
-    await logActivity(actorId, "PROFILE_UPDATED", `کاربر ${existing.username} ویرایش شد.`);
-    return { id: userId };
   },
 
   /** Read-only view of another user's portfolio for support purposes. */
   async userAssets(userId: string, displayAssetCode?: string) {
-    const user = await prisma.user.findUnique({ where: { id: userId } });
+    const user = await AdminUserRepository.findBasic(userId);
     if (!user) throw errors.notFound("این کاربر پیدا نشد.");
     const dashboard = await PortfolioService.dashboard(userId, displayAssetCode);
     return {
@@ -182,6 +206,7 @@ export const AdminService = {
 async function assertIdentifiersFree(
   userId: string | null,
   input: { username?: string; email?: string; phone?: string },
+  db: Tx = prisma,
 ) {
   const checks: { field: "usernameNorm" | "emailNorm" | "phoneNorm"; value: string; message: string }[] =
     [];
@@ -209,7 +234,7 @@ async function assertIdentifiersFree(
   }
 
   for (const check of checks) {
-    const found = await prisma.user.findFirst({ where: { [check.field]: check.value } });
+    const found = await AdminUserRepository.findByNormalizedField(check.field, check.value, db);
     if (found && found.id !== userId) throw errors.conflict(check.message);
   }
 }

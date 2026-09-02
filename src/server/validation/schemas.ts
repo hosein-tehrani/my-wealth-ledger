@@ -7,7 +7,7 @@ export const quantityString = z
   .string()
   .trim()
   .min(1, "مقدار را وارد کن.")
-  .transform((value) => toAsciiDigits(value).replace(/,/g, "").replace(/٫/g, "."))
+  .transform((value) => toAsciiDigits(value).replace(/[,٬]/g, "").replace(/٫/g, "."))
   .refine((value) => /^\d+(\.\d+)?$/.test(value), "مقدار باید یک عدد مثبت باشد.")
   .refine((value) => Number(value) > 0, "مقدار باید بزرگ‌تر از صفر باشد.");
 

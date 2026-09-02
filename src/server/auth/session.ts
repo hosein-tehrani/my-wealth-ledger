@@ -1,7 +1,7 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { config } from "../config";
-import { prisma } from "../db/prisma";
+import { prisma, type Tx } from "../db/prisma";
 import { errors } from "../errors";
 
 /**
@@ -76,8 +76,8 @@ export async function destroySession(): Promise<void> {
   store.delete(config.session.cookieName);
 }
 
-export async function revokeAllSessions(userId: string): Promise<void> {
-  await prisma.session.updateMany({
+export async function revokeAllSessions(userId: string, db: Tx = prisma): Promise<void> {
+  await db.session.updateMany({
     where: { userId, revokedAt: null },
     data: { revokedAt: new Date() },
   });

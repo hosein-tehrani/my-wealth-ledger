@@ -1,4 +1,5 @@
 import { IRR_CODE, SEED_ASSETS, assetTypeOf } from "@/lib/assets";
+import { Prisma } from "@prisma/client";
 import { available, isZero, q } from "@/lib/quantity";
 import { prisma, transaction, type Tx } from "../db/prisma";
 import { errors } from "../errors";
@@ -52,19 +53,31 @@ export const AssetBoxService = {
       throw errors.validation("این دارایی در حال حاضر پشتیبانی نمی‌شود.");
     }
     const duplicate = await PersonalBoxRepository.findByAsset(userId, input.assetCode);
-    if (duplicate) throw errors.conflict("برای این دارایی قبلاً یک جعبه ساخته‌ای.");
+    if (duplicate) throw errors.conflict("برای این دارایی قبلاً یک باکس ساخته‌ای.");
 
-    const sortOrder = (await PersonalBoxRepository.maxSortOrder(userId)) + 1;
-    const box = await PersonalBoxRepository.create({
-      userId,
-      name: input.name?.trim() || catalogEntry.labelFa,
-      assetType: catalogEntry.assetType,
-      assetCode: input.assetCode,
-      color: input.color,
-      sortOrder,
-    });
-    await logActivity(userId, "BOX_CREATED", box.id, { assetCode: box.assetCode });
-    return toView(box);
+    try {
+      return await transaction(async (tx) => {
+        const sortOrder = (await PersonalBoxRepository.maxSortOrder(userId, tx)) + 1;
+        const box = await PersonalBoxRepository.create(
+          {
+            userId,
+            name: input.name?.trim() || catalogEntry.labelFa,
+            assetType: catalogEntry.assetType,
+            assetCode: input.assetCode,
+            color: input.color,
+            sortOrder,
+          },
+          tx,
+        );
+        await logActivity(userId, "BOX_CREATED", box.id, { assetCode: box.assetCode }, tx);
+        return toView(box);
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        throw errors.conflict("برای این دارایی قبلاً یک باکس ساخته‌ای.");
+      }
+      throw error;
+    }
   },
 
   /** Asset type/code are immutable after creation (spec §9). */
@@ -84,7 +97,7 @@ export const AssetBoxService = {
   async remove(userId: string, boxId: string) {
     const box = await ownedBox(userId, boxId);
     if (!isZero(box.totalOwned) || !isZero(box.allocated)) {
-      throw errors.conflict("این جعبه خالی نیست و نمی‌توان حذفش کرد.");
+      throw errors.conflict("این باکس خالی نیست و نمی‌توان حذفش کرد.");
     }
     await transaction(async (tx) => {
       // History rows keep their record via SetNull; the ledger stays intact.
@@ -137,7 +150,7 @@ export const AssetBoxService = {
 
 export async function ownedBox(userId: string, boxId: string, db: Tx = prisma) {
   const box = await PersonalBoxRepository.findById(boxId, db);
-  if (!box) throw errors.notFound("این جعبه دارایی پیدا نشد.");
+  if (!box) throw errors.notFound("این باکس دارایی پیدا نشد.");
   // Ownership is verified server-side on every access.
   if (box.userId !== userId) throw errors.forbidden();
   return box;

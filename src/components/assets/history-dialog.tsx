@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { History, Activity, AlertCircle, RefreshCw, ChevronLeft } from "lucide-react";
+import { History, Activity, AlertCircle, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import { api } from "@/lib/api-client";
@@ -10,7 +10,9 @@ import {
   formatAuditActionDescription,
 } from "@/lib/formatting/transaction";
 import { formatAgeFa } from "@/lib/formatting/number";
+import { formatJalaliDateTime } from "@/lib/formatting/date";
 import type { IrrDenomination } from "@/lib/formatting/number";
+import { formatQuantity } from "@/lib/formatting/number";
 
 interface FinancialItem {
   id: string;
@@ -198,10 +200,21 @@ export function HistoryDialog({
                           {desc}
                         </p>
                         <p className="mt-0.5 text-[10px] text-muted-foreground">
-                          {formatAgeFa(item.createdAt)}
+                          {formatJalaliDateTime(item.createdAt)} · {formatAgeFa(item.createdAt)}
                         </p>
                       </div>
                     </div>
+                    <span
+                      className={`num shrink-0 text-xs font-extrabold ${
+                        isInc ? "text-success" : "text-danger"
+                      }`}
+                    >
+                      {isInc ? "+" : "−"}
+                      {formatQuantity(item.amount, item.assetCode, {
+                        denomination,
+                        withUnit: true,
+                      })}
+                    </span>
                   </div>
                 );
               })}
@@ -254,7 +267,7 @@ export function HistoryDialog({
                       {formatAuditActionDescription(item.action, item.meta)}
                     </p>
                     <p className="mt-0.5 text-[10px] text-muted-foreground">
-                      {formatAgeFa(item.createdAt)}
+                      {formatJalaliDateTime(item.createdAt)} · {formatAgeFa(item.createdAt)}
                     </p>
                   </div>
                 </div>

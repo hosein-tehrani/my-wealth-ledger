@@ -8,7 +8,7 @@ import { Sheet } from "@/components/ui/sheet";
 import { api, FundboxApiError } from "@/lib/api-client";
 import { formatQuantity, type IrrDenomination } from "@/lib/formatting/number";
 import { formatNumericInput, cleanNumericValue } from "@/lib/formatting/number-input";
-import { rialToToman } from "@/lib/quantity";
+import { exceedsPrecision, q, rialToToman, tomanToRial } from "@/lib/quantity";
 import type { BoxCardData } from "./box-card";
 
 /**
@@ -37,6 +37,26 @@ export function AmountSheet({
 
   const isToman = box.assetCode === "IRR" && denomination === "TOMAN";
   const availableInput = isToman ? rialToToman(box.available).toFixed(0) : box.available;
+  const cleanedAmount = cleanNumericValue(amount);
+  const canonicalAmount = cleanedAmount
+    ? isToman
+      ? tomanToRial(cleanedAmount)
+      : q(cleanedAmount)
+    : q(0);
+  const validationError =
+    amount.length === 0
+      ? null
+      : canonicalAmount.lte(0)
+        ? "لطفاً یک مقدار معتبر وارد کنید."
+        : exceedsPrecision(canonicalAmount, box.assetCode)
+          ? box.assetCode.startsWith("GOLD")
+            ? "برای طلا حداکثر ۴ رقم اعشار مجاز است."
+            : box.assetCode === "IRR"
+              ? "برای تومان/ریال مقدار اعشاری مجاز نیست."
+              : "برای ارز حداکثر ۲ رقم اعشار مجاز است."
+          : mode === "withdraw" && canonicalAmount.gt(q(box.available))
+            ? "مقدار وارد شده بیشتر از موجودی قابل استفاده باکس شماست."
+            : null;
 
   async function submit() {
     setError(null);
@@ -49,7 +69,7 @@ export function AmountSheet({
         return;
       }
       // Toman input is converted to canonical Rial before it reaches the API.
-      const payload = isToman ? String(Number(cleaned) * 10) : cleaned;
+      const payload = isToman ? tomanToRial(cleaned).toString() : cleaned;
       await api.post(`/assets/boxes/${box!.id}/${mode}`, { amount: payload });
       toast.success(mode === "deposit" ? "واریز با موفقیت ثبت شد." : "برداشت با موفقیت ثبت شد.");
       setAmount("");
@@ -63,6 +83,7 @@ export function AmountSheet({
   }
 
   function handleAmountChange(value: string) {
+    setError(null);
     setAmount(formatNumericInput(value));
   }
 
@@ -79,7 +100,12 @@ export function AmountSheet({
           <Button variant="ghost" className="flex-1" onClick={onClose}>
             لغو
           </Button>
-          <Button className="flex-1" loading={loading} onClick={submit} disabled={!amount}>
+          <Button
+            className="flex-1"
+            loading={loading}
+            onClick={submit}
+            disabled={!amount || validationError !== null}
+          >
             تأیید
           </Button>
         </div>
@@ -108,7 +134,7 @@ export function AmountSheet({
         onChange={(event) => handleAmountChange(event.target.value)}
         inputMode="decimal"
         dir="ltr"
-        error={error}
+        error={error ?? validationError}
         hint={
           box.assetCode === "IRR"
             ? denomination === "TOMAN"

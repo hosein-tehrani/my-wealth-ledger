@@ -1,4 +1,4 @@
-import { describe, expect, it, beforeEach } from "vitest";
+import { afterAll, describe, expect, it, beforeEach } from "vitest";
 import {
   available,
   exceedsPrecision,
@@ -10,8 +10,16 @@ import {
 import { ValuationService } from "@/server/services/valuation-service";
 import { MockPriceProvider } from "@/server/providers/mock-price-provider";
 import { isFresh, setPriceProvider } from "@/server/services/price-service";
+import { cleanNumericValue, formatNumericInput } from "@/lib/formatting/number-input";
+import { formatTransactionDescription } from "@/lib/formatting/transaction";
+import { SEED_ASSETS } from "@/lib/assets";
+import { prisma } from "@/server/db/prisma";
 
 /** Pure domain tests — no database required (spec §103). */
+
+afterAll(async () => {
+  await prisma.$disconnect();
+});
 
 describe("balance formula", () => {
   it("derives available as totalOwned - allocated", () => {
@@ -50,6 +58,48 @@ describe("Rial / Toman conversion", () => {
   });
 });
 
+describe("formatted financial input", () => {
+  it("groups values for display and sends a clean decimal string", () => {
+    expect(formatNumericInput("۱۰۰۰۰۰۰۰٫۵۰")).toBe("10,000,000.50");
+    expect(cleanNumericValue("۱۰٬۰۰۰٬۰۰۰٫۵۰")).toBe("10000000.50");
+    expect(formatNumericInput("12.5000")).toBe("12.5000");
+  });
+});
+
+describe("asset catalog", () => {
+  it("contains one 18K gold instrument per gram and no legacy gold code", () => {
+    const gold = SEED_ASSETS.filter((asset) => asset.assetType === "GOLD");
+    expect(gold).toHaveLength(1);
+    expect(gold[0]?.assetCode).toBe("GOLD_18K");
+    expect(SEED_ASSETS.some((asset) => asset.assetCode.includes("24"))).toBe(false);
+  });
+});
+
+describe("localized transaction history", () => {
+  it("renders a natural Persian contribution sentence without the enum", () => {
+    const text = formatTransactionDescription({
+      type: "FUND_CONTRIBUTION",
+      amount: "500",
+      assetCode: "EUR",
+      actorName: "حسین",
+      boxName: "یورو",
+      fundName: "مهاجرت",
+    });
+    expect(text).toContain("حسین");
+    expect(text).toContain("صندوق «مهاجرت»");
+    expect(text).not.toContain("FUND_CONTRIBUTION");
+  });
+
+  it("never exposes an unknown technical transaction type", () => {
+    const text = formatTransactionDescription({
+      type: "INTERNAL_UNKNOWN_ENUM",
+      amount: "1",
+      assetCode: "USD",
+    });
+    expect(text).not.toContain("INTERNAL_UNKNOWN_ENUM");
+  });
+});
+
 describe("price cache TTL", () => {
   it("treats a snapshot inside the TTL window as fresh", () => {
     expect(isFresh(new Date(Date.now() - 60_000))).toBe(true);
@@ -78,5 +128,19 @@ describe("valuation via the provider abstraction", () => {
     expect(result.valuationStatus).toBe("UNAVAILABLE");
     // Unavailable prices must never be fabricated as a number.
     expect(result.convertedValue).toBeNull();
+  });
+
+  it("values mixed IRR, gold, USD and EUR holdings in EUR", async () => {
+    const result = await ValuationService.valuePortfolio(
+      [
+        { assetCode: "IRR", total: "9650000", allocated: "0" },
+        { assetCode: "GOLD_18K", total: "1", allocated: "0" },
+        { assetCode: "USD", total: "1", allocated: "0" },
+        { assetCode: "EUR", total: "1", allocated: "0" },
+      ],
+      "EUR",
+    );
+    expect(result.valuationStatus).not.toBe("UNAVAILABLE");
+    expect(Number(result.totalDisplay)).toBeCloseTo(10.43, 2);
   });
 });
